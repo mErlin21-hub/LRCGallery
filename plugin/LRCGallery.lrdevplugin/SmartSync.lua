@@ -194,7 +194,7 @@ local function show_config_dialog(context, defaults, hasSelection)
     props.pullBackSync = defaults.pullBackSync == true
     props.syncUploads = true
     props.syncMetadata = true
-    props.pruneDeleted = false
+    props.pruneDeleted = true
     props.chunkSize = 100
     props.concurrency = defaults.concurrency or 6
 
@@ -247,7 +247,7 @@ local function show_config_dialog(context, defaults, hasSelection)
         f:row {
             f:static_text { title = '', width = LrView.share 'ss_lbl' },
             f:checkbox {
-                title = 'Prune photos deleted from Lightroom (Entire Catalog scope only; asks confirm)',
+                title = 'Prune deleted & rejected photos from server (asks confirm; skipped for Selected)',
                 value = bind 'pruneDeleted',
             },
         },
@@ -350,10 +350,11 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
         end
 
         local is_entire_catalog = (opts.scope == 'catalog_no_rejects' or opts.scope == 'catalog_all')
-        if opts.pruneDeleted and not is_entire_catalog then
+        local can_prune = (opts.scope ~= 'selected')
+        if opts.pruneDeleted and not can_prune then
             LrDialogs.message(
                 'Deletion Prune Skipped',
-                'Prune deleted photos only runs when Scope is an Entire Catalog option (so partial syncs never remove other photos).',
+                'Prune deleted photos does not run when Scope is Currently Selected Photos.',
                 'info'
             )
             opts.pruneDeleted = false
@@ -791,10 +792,10 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
             end
         end
 
-        -- Phase 4: Optional safe deletion prune (only Entire Catalog scope + explicit confirmation)
+        -- Phase 4: Optional safe deletion prune (scans full catalog UUIDs; skipped for Selected scope)
         local pruned_count = 0
-        if opts.pruneDeleted and is_entire_catalog and not canceled and not is_stopped() then
-            progress:setCaption('Checking NAS for photos removed from Lightroom...')
+        if opts.pruneDeleted and can_prune and next(kept_uuid_set) ~= nil and not canceled and not is_stopped() then
+            progress:setCaption('Checking server for photos removed from Lightroom...')
             local ok_u, res_u = ApiClient.listUuids(serverUrl, syncToken)
             if not ok_u or type(res_u) ~= 'table' then
                 progress:done()
@@ -813,11 +814,11 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
                 local confirm = LrDialogs.confirm(
                     'Prune Deleted Photos from Server?',
                     string.format(
-                        'Found %d photo(s) on the server that are no longer in this Lightroom catalog scope.\nRemove them from the web gallery? (Your Lightroom catalog is never modified.)',
+                        'Found %d photo(s) on the server that were deleted or rejected in Lightroom.\nRemove them from the web gallery? (Your Lightroom catalog is never modified.)',
                         #orphan_uuids
                     ),
-                    'Remove from NAS',
-                    'Keep on NAS'
+                    'Remove from Server',
+                    'Keep on Server'
                 )
                 if confirm == 'ok' then
                     for start_idx = 1, #orphan_uuids, 200 do
