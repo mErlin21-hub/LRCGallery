@@ -19,6 +19,7 @@ use axum::response::Response;
 use axum::routing::{any, delete, get, patch, post};
 use axum::{Json, Router};
 use tokio::sync::broadcast;
+use tower::ServiceExt;
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
@@ -184,13 +185,31 @@ pub fn build_router(state: AppState) -> Router {
         .route("/webdav/", any(webdav::handle_webdav))
         .route("/webdav/{*path}", any(webdav::handle_webdav));
 
-    if let Some(ref dist_dir) = state.web_dist_dir {
+    let spa_service = state.web_dist_dir.as_ref().and_then(|dist_dir| {
         let index_file = dist_dir.join("index.html");
-        if index_file.is_file() {
-            let spa = ServeDir::new(dist_dir).fallback(ServeFile::new(index_file));
-            router = router.fallback_service(spa);
+        index_file
+            .is_file()
+            .then(|| ServeDir::new(dist_dir).fallback(ServeFile::new(index_file)))
+    });
+
+    router = router.fallback(move |State(st): State<AppState>, req: Request| {
+        let spa_service = spa_service.clone();
+        async move {
+            if req.uri().path() == "/" && matches!(req.method().as_str(), "OPTIONS" | "PROPFIND") {
+                return webdav::handle_webdav(State(st), req).await;
+            }
+            if let Some(svc) = spa_service {
+                return match svc.oneshot(req).await {
+                    Ok(resp) => Ok(resp.map(axum::body::Body::new)),
+                    Err(infallible) => match infallible {},
+                };
+            }
+            Ok(Response::builder()
+                .status(StatusCode::NOT_FOUND)
+                .body(axum::body::Body::from("Not found"))
+                .unwrap_or_else(|_| Response::new(axum::body::Body::empty())))
         }
-    }
+    });
 
     router
         .layer(DefaultBodyLimit::max(state.max_upload_bytes))

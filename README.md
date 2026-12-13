@@ -63,7 +63,7 @@ See [plugin/LRCGallery.lrdevplugin/README.md](plugin/LRCGallery.lrdevplugin/READ
 
 LRCGallery exposes a built-in, zero-extra-storage **read-only WebDAV** endpoint at `http://<your-server>:8090/webdav/` organizing your catalog into virtual folders (`Events/<Year>/<Event>/`, `Favorites/`, `5 Stars/`, `4+ Stars/`, and `Recent/`) streaming your full-resolution JPEGs:
 
-- **Apple TV (`tvOS`):** Connect **Pixette**, **Owlfiles**, **FE File Explorer**, **Davvy**, or **Infuse** to `http://<your-server>:8090/webdav/` for 4K slideshows with zero App Store sideloading or 7-day certificate expiry.
+- **Apple TV (`tvOS`):** Connect **Pixette**, **Owlfiles**, or **FE File Explorer** to `http://<your-server>:8090/webdav/` for 4K slideshows with zero App Store sideloading or 7-day certificate expiry.
 - **macOS Finder / iPad Files:** Use **Connect to Server (`⌘K`)** with the same `/webdav/` URL.
 - **Authentication:** If Owner/Family accounts are configured in Web **Admin**, enter your LRCGallery username & password via HTTP Basic Auth.
 

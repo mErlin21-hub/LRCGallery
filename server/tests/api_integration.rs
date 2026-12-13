@@ -970,7 +970,49 @@ async fn webdav_readonly_browsing_and_auth() {
     assert_eq!(r_rej.status(), StatusCode::OK);
     let rejected: IngestPhotoResponse = read_json(r_rej).await;
 
-    // 2. OPTIONS /webdav/ advertises Class 1 read-only DAV
+    // 2. Root OPTIONS / and PROPFIND / work for WebDAV root-probing clients, plus OPTIONS /webdav/
+    let root_opt_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::OPTIONS)
+                .uri("/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(root_opt_resp.status(), StatusCode::OK);
+    assert_eq!(root_opt_resp.headers().get("dav").unwrap(), "1");
+
+    let propfind = Method::from_bytes(b"PROPFIND").unwrap();
+    let root_probe_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(propfind.clone())
+                .uri("/")
+                .header("Depth", "1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(root_probe_resp.status(), StatusCode::MULTI_STATUS);
+    let root_probe_xml = String::from_utf8(
+        root_probe_resp
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(root_probe_xml.contains("<d:href>/</d:href>"));
+    assert!(root_probe_xml.contains("<d:href>/webdav/</d:href>"));
+    assert!(root_probe_xml.contains("<d:creationdate>"));
+
     let opt_resp = app
         .clone()
         .oneshot(
@@ -986,7 +1028,6 @@ async fn webdav_readonly_browsing_and_auth() {
     assert_eq!(opt_resp.headers().get("dav").unwrap(), "1");
 
     // 3. PROPFIND /webdav/ returns 207 with root collections
-    let propfind = Method::from_bytes(b"PROPFIND").unwrap();
     let root_resp = app
         .clone()
         .oneshot(

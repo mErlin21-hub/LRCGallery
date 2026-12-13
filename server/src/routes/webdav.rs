@@ -127,6 +127,11 @@ fn format_http_date(epoch_ms: i64) -> String {
     )
 }
 
+fn format_iso_date(epoch_ms: i64) -> String {
+    let (y, m, d, hh, mm, ss, _) = epoch_ms_to_civil(epoch_ms.max(0));
+    format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
+}
+
 fn sanitize_segment(raw: &str) -> String {
     let cleaned: String = raw
         .trim()
@@ -319,6 +324,21 @@ fn resolve_dav_target(
     state: &AppState,
     raw_uri_path: &str,
 ) -> Result<Option<DavTarget>, AppError> {
+    if raw_uri_path == "/" {
+        let now = now_ms();
+        return Ok(Some(DavTarget::Collection {
+            self_entry: DavEntry {
+                href: "/".to_string(),
+                display_name: "LRCGallery".to_string(),
+                is_collection: true,
+                content_length: 0,
+                last_modified_ms: now,
+                etag: None,
+            },
+            children: vec![collection_entry(&[], "webdav", now)],
+        }));
+    }
+
     let trimmed = raw_uri_path
         .strip_prefix("/webdav")
         .unwrap_or(raw_uri_path)
@@ -469,6 +489,7 @@ fn resolve_dav_target(
 
 fn append_propfind_response(xml: &mut String, entry: &DavEntry) {
     let last_mod = format_http_date(entry.last_modified_ms);
+    let iso_date = format_iso_date(entry.last_modified_ms);
     xml.push_str("<d:response>");
     xml.push_str("<d:href>");
     xml.push_str(&xml_escape(&entry.href));
@@ -480,6 +501,9 @@ fn append_propfind_response(xml: &mut String, entry: &DavEntry) {
     xml.push_str("<d:getlastmodified>");
     xml.push_str(&xml_escape(&last_mod));
     xml.push_str("</d:getlastmodified>");
+    xml.push_str("<d:creationdate>");
+    xml.push_str(&xml_escape(&iso_date));
+    xml.push_str("</d:creationdate>");
     if entry.is_collection {
         xml.push_str("<d:resourcetype><d:collection/></d:resourcetype>");
     } else {
