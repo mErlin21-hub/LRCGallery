@@ -12,6 +12,7 @@ local LrView = import 'LrView'
 
 local ApiClient = require 'ApiClient'
 local MetadataHelper = require 'MetadataHelper'
+local OutboxPuller = require 'OutboxPuller'
 
 local bind = LrView.bind
 
@@ -190,6 +191,7 @@ local function show_config_dialog(context, defaults, hasSelection)
     local f = LrView.osFactory()
     local props = LrBinding.makePropertyTable(context)
     props.scope = 'recent_30d'
+    props.pullBackSync = defaults.pullBackSync == true
     props.syncUploads = true
     props.syncMetadata = true
     props.pruneDeleted = false
@@ -210,7 +212,7 @@ local function show_config_dialog(context, defaults, hasSelection)
         bind_to_object = props,
         spacing = f:control_spacing(),
         f:static_text {
-            title = 'Checks your catalog against the DS918+ manifest.\nUploads new or Develop-edited photos in chunks, and syncs metadata without rendering.',
+            title = 'Pulls pending web ratings/flags first, then checks your catalog against the server manifest.\nUploads new or Develop-edited photos in chunks, and syncs metadata without rendering.',
             width_in_chars = 60,
             height_in_lines = 2,
         },
@@ -223,6 +225,13 @@ local function show_config_dialog(context, defaults, hasSelection)
         },
         f:row {
             f:static_text { title = 'Actions:', width = LrView.share 'ss_lbl' },
+            f:checkbox {
+                title = 'Pull pending web ratings, flags & favorites first',
+                value = bind 'pullBackSync',
+            },
+        },
+        f:row {
+            f:static_text { title = '', width = LrView.share 'ss_lbl' },
             f:checkbox {
                 title = 'Upload new & Develop-edited photos (auto-chunked)',
                 value = bind 'syncUploads',
@@ -271,9 +280,9 @@ local function show_config_dialog(context, defaults, hasSelection)
     }
 
     local res = LrDialogs.presentModalDialog {
-        title = 'LRCGallery: Smart Sync Catalog',
+        title = 'LRCGallery: Sync Now (Push & Pull)',
         contents = contents,
-        actionVerb = 'Start Smart Sync',
+        actionVerb = 'Start Sync',
     }
     if res ~= 'ok' then
         return nil
@@ -281,6 +290,7 @@ local function show_config_dialog(context, defaults, hasSelection)
 
     return {
         scope = props.scope,
+        pullBackSync = props.pullBackSync == true,
         syncUploads = props.syncUploads == true,
         syncMetadata = props.syncMetadata == true,
         pruneDeleted = props.pruneDeleted == true,
@@ -327,14 +337,15 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
 
         local selected = catalog:getTargetPhotos() or {}
         local opts = show_config_dialog(context, {
+            pullBackSync = (serviceSettings.enableBackSync == true),
             concurrency = math.max(6, math.min(8, math.floor(tonumber(serviceSettings.uploadConcurrency) or 6))),
         }, #selected > 1)
         if not opts then
             return
         end
 
-        if not opts.syncUploads and not opts.syncMetadata and not opts.pruneDeleted then
-            LrDialogs.message('LRCGallery Smart Sync', 'No sync actions selected.', 'info')
+        if not opts.pullBackSync and not opts.syncUploads and not opts.syncMetadata and not opts.pruneDeleted then
+            LrDialogs.message('LRCGallery Sync', 'No sync actions selected.', 'info')
             return
         end
 
@@ -350,7 +361,7 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
 
         local sessionGuard = _G.LRCGALLERY_SESSION_ID
         local progress = LrProgressScope {
-            title = 'LRCGallery: Smart Sync Catalog',
+            title = 'LRCGallery: Sync Now (Push & Pull)',
         }
         progress:setCancelable(true)
 
@@ -358,6 +369,38 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
             return progress:isCanceled()
                 or _G.LRCGALLERY_PAUSED == true
                 or _G.LRCGALLERY_SESSION_ID ~= sessionGuard
+        end
+
+        -- Phase 0: Pull pending web ratings, flags & favorites FIRST so web edits are never overwritten
+        local pulled_count = 0
+        local pull_status_note = nil
+        if opts.pullBackSync and not is_stopped() then
+            progress:setCaption('Pulling pending ratings, flags & favorites from server...')
+            local pull_res = OutboxPuller.pullForService(catalog, serviceSettings, {
+                onProgress = function(n)
+                    progress:setCaption(string.format('Pulled %d rating/flag change(s) from server...', n))
+                end,
+            })
+            pulled_count = pull_res.applied or 0
+            if pull_res.err then
+                log_error('SmartSync pull error: ' .. tostring(pull_res.err))
+                pull_status_note = 'Pull error: ' .. tostring(pull_res.err)
+            elseif pull_res.plugin_disabled then
+                pull_status_note = 'Pull skipped (enable Back-Sync in Publish Service settings)'
+            elseif pull_res.server_disabled then
+                pull_status_note = 'Pull skipped (server Back-Sync switch is OFF)'
+            end
+        end
+
+        if not opts.syncUploads and not opts.syncMetadata and not opts.pruneDeleted then
+            progress:done()
+            local note_suffix = pull_status_note and ('\n' .. pull_status_note) or ''
+            LrDialogs.message(
+                'LRCGallery Sync Complete',
+                string.format('Pulled from web (ratings/flags/favorites): %d%s', pulled_count, note_suffix),
+                pull_status_note and 'warning' or 'info'
+            )
+            return
         end
 
         local raw_candidates
@@ -768,9 +811,9 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
 
             if #orphan_uuids > 0 then
                 local confirm = LrDialogs.confirm(
-                    'Prune Deleted Photos from NAS?',
+                    'Prune Deleted Photos from Server?',
                     string.format(
-                        'Found %d photo(s) on the DS918+ that are no longer in this Lightroom catalog scope.\nRemove them from the NAS web gallery? (Your Lightroom catalog is never modified.)',
+                        'Found %d photo(s) on the server that are no longer in this Lightroom catalog scope.\nRemove them from the web gallery? (Your Lightroom catalog is never modified.)',
                         #orphan_uuids
                     ),
                     'Remove from NAS',
@@ -794,11 +837,16 @@ LrFunctionContext.postAsyncTaskWithContext('LRCGallerySmartSync', function(conte
 
         progress:done()
 
-        local heading = canceled and 'LRCGallery Smart Sync Canceled' or 'LRCGallery Smart Sync Complete'
+        local heading = canceled and 'LRCGallery Sync Canceled' or 'LRCGallery Sync Complete'
+        local pull_line = string.format('Pulled from web (ratings/flags/favorites): %d', pulled_count)
+        if pull_status_note then
+            pull_line = pull_line .. '\n' .. pull_status_note
+        end
         LrDialogs.message(
             heading,
             string.format(
-                'Scope scanned: %d photo(s)\nUploaded (new / Develop-edited): %d\nMetadata updated (zero render): %d\nAlready up-to-date: %d\nPruned from NAS: %d\nFailed: %d',
+                '%s\nScope scanned: %d photo(s)\nUploaded (new / Develop-edited): %d\nMetadata updated (zero render): %d\nAlready up-to-date: %d\nPruned from server: %d\nFailed: %d',
+                pull_line,
                 #candidates,
                 uploaded,
                 meta_updated,

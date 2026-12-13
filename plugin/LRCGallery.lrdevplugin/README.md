@@ -9,10 +9,10 @@
 
 ## Recommended Full-Library Workflow
 
-### Daily Sync: Smart Sync Catalog (After Initial Backfill)
-1. Run **Library → Plug-in Extras → LRCGallery: Smart Sync Catalog...**.
+### Daily Two-Way Sync: Sync Now (Push & Pull)
+1. Run **Library → Plug-in Extras → LRCGallery: Sync Now (Push & Pull)...**.
 2. Choose your scope (`Last 7 Days` or `Last 30 Days` for instant daily syncs after importing/editing, `Currently Selected Photos`, or `Entire Catalog`).
-3. It checks `/api/v1/ingest/check` against both `develop_hash` and `meta_hash`, uploads only new or Develop-edited photos in double-buffered chunks (`100` photos & `6` parallel uploads by default), pushes star/flag/keyword/folder metadata changes with **zero pixel rendering**, and optionally prunes deleted photos from the NAS (only after confirmation on Entire Catalog scope).
+3. When **Pull pending web ratings, flags & favorites first** is checked (default when Back-Sync is enabled in Publish Manager), LRCGallery applies any web stars, flags, and favorites to your catalog **first** so web edits are never overwritten, then checks `/api/v1/ingest/check` against both `develop_hash` and `meta_hash`, uploads only new or Develop-edited photos in double-buffered chunks (`100` photos & `6` parallel uploads by default), pushes star/flag/keyword/folder metadata changes with **zero pixel rendering**, and optionally prunes deleted photos from the NAS (only after confirmation on Entire Catalog scope).
 
 ### Initial Backfill: Fast Backfill (Auto-Chunked, Best for 5k–200k First Run)
 1. Run **Library → Plug-in Extras → LRCGallery: Fast Backfill (Auto-Chunked)...**.

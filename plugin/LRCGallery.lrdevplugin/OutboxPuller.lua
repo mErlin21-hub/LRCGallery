@@ -126,6 +126,109 @@ local function apply_batch(catalog, settings, items)
     return ok_write, write_err, applied_count, skipped_count, ack_ids
 end
 
+function OutboxPuller.pullForService(catalog, settings, opts)
+    opts = opts or {}
+    local dryRun = opts.dryRun == true
+    local maxBatches = opts.maxBatches or (dryRun and 1 or 20)
+    local onProgress = opts.onProgress
+
+    if settings.enableBackSync ~= true then
+        return {
+            applied = 0,
+            skipped = 0,
+            plugin_disabled = true,
+            server_disabled = false,
+            preview_lines = {},
+            err = nil,
+        }
+    end
+
+    local applied_total = 0
+    local skipped_total = 0
+    local server_disabled = false
+    local preview_lines = {}
+
+    for _ = 1, maxBatches do
+        local ok, res = ApiClient.fetchOutbox(settings.serverUrl, settings.syncToken, 0, 50)
+        if not ok or type(res) ~= 'table' then
+            return {
+                applied = applied_total,
+                skipped = skipped_total,
+                plugin_disabled = false,
+                server_disabled = server_disabled,
+                preview_lines = preview_lines,
+                err = tostring(res),
+            }
+        end
+
+        if res.back_sync_enabled ~= true then
+            server_disabled = true
+            break
+        end
+
+        local items = res.items or {}
+        if #items == 0 then
+            break
+        end
+
+        if dryRun then
+            for i, item in ipairs(items) do
+                if i <= 20 then
+                    preview_lines[#preview_lines + 1] = describe_item(catalog, item)
+                end
+            end
+            if #items > 20 then
+                preview_lines[#preview_lines + 1] = string.format('...and %d more in queue', #items - 20)
+            end
+            break
+        else
+            local ok_w, write_err, applied, skipped, ack_ids = apply_batch(catalog, settings, items)
+            if not ok_w then
+                return {
+                    applied = applied_total,
+                    skipped = skipped_total,
+                    plugin_disabled = false,
+                    server_disabled = false,
+                    preview_lines = preview_lines,
+                    err = tostring(write_err),
+                }
+            end
+
+            applied_total = applied_total + applied
+            skipped_total = skipped_total + skipped
+
+            if #ack_ids > 0 then
+                local ack_ok, ack_err = ApiClient.ackOutbox(settings.serverUrl, settings.syncToken, ack_ids)
+                if not ack_ok then
+                    return {
+                        applied = applied_total,
+                        skipped = skipped_total,
+                        plugin_disabled = false,
+                        server_disabled = false,
+                        preview_lines = preview_lines,
+                        err = tostring(ack_err),
+                    }
+                end
+            else
+                break
+            end
+
+            if type(onProgress) == 'function' then
+                onProgress(applied_total)
+            end
+        end
+    end
+
+    return {
+        applied = applied_total,
+        skipped = skipped_total,
+        plugin_disabled = false,
+        server_disabled = server_disabled,
+        preview_lines = preview_lines,
+        err = nil,
+    }
+end
+
 function OutboxPuller.runForAllServices(opts)
     opts = opts or {}
     local dryRun = opts.dryRun == true
@@ -156,63 +259,24 @@ function OutboxPuller.runForAllServices(opts)
 
     for _, service in ipairs(services) do
         local settings = service:getPublishSettings() or {}
-        local plugin_on = settings.enableBackSync == true
         local auto_ok = (not autoOnly) or (settings.autoBackSync == true)
 
-        if plugin_on and auto_ok then
-            any_plugin_enabled = true
-            local max_batches = dryRun and 1 or 20
-            for _ = 1, max_batches do
-                local ok, res = ApiClient.fetchOutbox(settings.serverUrl, settings.syncToken, 0, 50)
-                if not ok or type(res) ~= 'table' then
+        if auto_ok then
+            local res = OutboxPuller.pullForService(catalog, settings, { dryRun = dryRun })
+            if not res.plugin_disabled then
+                any_plugin_enabled = true
+                if res.err then
                     if not silent then
-                        LrDialogs.message('LRCGallery Back-Sync Error', tostring(res), 'warning')
+                        LrDialogs.message('LRCGallery Back-Sync Error', tostring(res.err), 'warning')
                         return
                     end
-                    break
-                end
-
-                if res.back_sync_enabled ~= true then
+                elseif res.server_disabled then
                     server_disabled_notice = true
-                    break
-                end
-
-                local items = res.items or {}
-                if #items == 0 then
-                    break
-                end
-
-                if dryRun then
-                    for i, item in ipairs(items) do
-                        if i <= 20 then
-                            preview_lines[#preview_lines + 1] = describe_item(catalog, item)
-                        end
-                    end
-                    if #items > 20 then
-                        preview_lines[#preview_lines + 1] = string.format('...and %d more in queue', #items - 20)
-                    end
                 else
-                    local ok_w, write_err, applied, skipped, ack_ids = apply_batch(catalog, settings, items)
-                    if ok_w then
-                        total_applied = total_applied + applied
-                        total_skipped = total_skipped + skipped
-                        if #ack_ids > 0 then
-                            local ack_ok, ack_err = ApiClient.ackOutbox(settings.serverUrl, settings.syncToken, ack_ids)
-                            if not ack_ok then
-                                if not silent then
-                                    LrDialogs.message('LRCGallery Back-Sync Ack Failed', tostring(ack_err), 'warning')
-                                    return
-                                end
-                                break
-                            end
-                        else
-                            break
-                        end
-                    elseif not silent then
-                        LrDialogs.message('LRCGallery Back-Sync Aborted', tostring(write_err), 'warning')
-                        return
-                    else
-                        break
+                    total_applied = total_applied + (res.applied or 0)
+                    total_skipped = total_skipped + (res.skipped or 0)
+                    for _, line in ipairs(res.preview_lines or {}) do
+                        preview_lines[#preview_lines + 1] = line
                     end
                 end
             end

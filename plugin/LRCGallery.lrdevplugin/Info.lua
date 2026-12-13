@@ -14,7 +14,7 @@ return {
 
     LrLibraryMenuItems = {
         {
-            title = 'LRCGallery: Smart Sync Catalog...',
+            title = 'LRCGallery: Sync Now (Push & Pull)...',
             file = 'SmartSync.lua',
         },
         {
@@ -39,5 +39,5 @@ return {
         },
     },
 
-    VERSION = { major = 0, minor = 1, revision = 0, build = 1 },
+    VERSION = { major = 0, minor = 1, revision = 1, build = 1 },
 }
