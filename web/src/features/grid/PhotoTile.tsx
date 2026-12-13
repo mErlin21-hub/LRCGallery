@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Heart, Star } from 'lucide-react';
+import { Check, Flag, FlagOff, Heart, Star } from 'lucide-react';
 import type { PhotoSummary } from '../../api/types';
 import { decodeThumbHashUrl } from '../../lib/thumbhash';
 
@@ -78,6 +78,9 @@ export const PhotoTile = memo(function PhotoTile({
     }
   };
 
+  const isRejected = photo.pick_flag === -1;
+  const isPicked = photo.pick_flag === 1;
+
   return (
     <div
       style={{
@@ -114,7 +117,7 @@ export const PhotoTile = memo(function PhotoTile({
         decoding="async"
         onLoad={() => setLoaded(true)}
         className={`relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] ${
-          loaded ? 'opacity-100' : 'opacity-0'
+          loaded ? (isRejected ? 'opacity-45' : 'opacity-100') : 'opacity-0'
         }`}
       />
 
@@ -140,9 +143,15 @@ export const PhotoTile = memo(function PhotoTile({
         <Check className="h-3.5 w-3.5 stroke-[3]" />
       </button>
 
-      {/* Badges: Family Heart & Star Rating */}
-      {(photo.family_fav_count > 0 || photo.rating > 0) && (
+      {/* Badges: Reject / Pick Flag, Family Heart & Star Rating */}
+      {(photo.family_fav_count > 0 || photo.rating > 0 || isRejected || isPicked) && (
         <div className="pointer-events-none absolute right-1 bottom-1 flex items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm sm:right-1.5 sm:bottom-1.5 sm:text-[11px]">
+          {isRejected && (
+            <FlagOff className="h-2.5 w-2.5 text-rose-400 sm:h-3 sm:w-3" />
+          )}
+          {isPicked && (
+            <Flag className="h-2.5 w-2.5 text-emerald-400 sm:h-3 sm:w-3" />
+          )}
           {photo.family_fav_count > 0 && (
             <Heart className="h-2.5 w-2.5 fill-rose-500 text-rose-500 sm:h-3 sm:w-3" />
           )}

@@ -4,6 +4,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Flag,
+  FlagOff,
   Heart,
   Info,
   Play,
@@ -107,9 +109,11 @@ export function Lightbox({
       } else if (canEditRatings && e.key >= '0' && e.key <= '5') {
         onCurate(photo.id, { rating: Number(e.key) });
       } else if (canEditRatings && (e.key === 'p' || e.key === 'P')) {
-        onCurate(photo.id, { pick_flag: photo.pick_flag === 1 ? 0 : 1 });
+        const curPick = detail?.pick_flag ?? photo.pick_flag;
+        onCurate(photo.id, { pick_flag: curPick === 1 ? 0 : 1 });
       } else if (canEditRatings && (e.key === 'x' || e.key === 'X')) {
-        onCurate(photo.id, { pick_flag: photo.pick_flag === -1 ? 0 : -1 });
+        const curPick = detail?.pick_flag ?? photo.pick_flag;
+        onCurate(photo.id, { pick_flag: curPick === -1 ? 0 : -1 });
       } else if (canEditRatings && (e.key === 'u' || e.key === 'U')) {
         onCurate(photo.id, { pick_flag: 0 });
       } else if (e.key === 'd' || e.key === 'D') {
@@ -122,12 +126,13 @@ export function Lightbox({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [photo, index, photos.length, canEditRatings, detail?.filename, onChangeIndex, onClose, onCurate, onStartSlideshowAt]);
+  }, [photo, index, photos.length, canEditRatings, detail?.filename, detail?.pick_flag, onChangeIndex, onClose, onCurate, onStartSlideshowAt]);
 
   if (!photo) return null;
 
   const isFav = (detail?.family_fav_count ?? photo.family_fav_count) > 0;
   const rating = detail?.rating ?? photo.rating;
+  const pickFlag = detail?.pick_flag ?? photo.pick_flag;
   const imgSrc = zoomed && detail?.full_url ? detail.full_url : photo.view_url;
 
   const toggleZoom = () => {
@@ -163,6 +168,18 @@ export function Lightbox({
             <span className="rounded-full bg-black/50 px-3 py-1.5 text-xs font-medium text-zinc-300 backdrop-blur-md">
               {index + 1} / {photos.length}
             </span>
+            {pickFlag === -1 && (
+              <span className="flex items-center gap-1 rounded-full bg-rose-500/25 px-2.5 py-1 text-xs font-medium text-rose-200 ring-1 ring-rose-400/50 backdrop-blur-md">
+                <FlagOff className="h-3 w-3" />
+                Rejected
+              </span>
+            )}
+            {pickFlag === 1 && (
+              <span className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-200 ring-1 ring-emerald-400/40 backdrop-blur-md">
+                <Flag className="h-3 w-3" />
+                Picked
+              </span>
+            )}
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5">
@@ -406,6 +423,40 @@ export function Lightbox({
                 />
               </button>
             ))}
+
+            {canEditRatings && (
+              <>
+                <div className="mx-1 h-5 w-px bg-zinc-700/80" />
+                <button
+                  type="button"
+                  aria-label="Toggle pick flag"
+                  title="Pick (P)"
+                  onClick={() => onCurate(photo.id, { pick_flag: pickFlag === 1 ? 0 : 1 })}
+                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                    pickFlag === 1
+                      ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50'
+                      : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                  }`}
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Pick</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Toggle reject flag"
+                  title="Reject (X)"
+                  onClick={() => onCurate(photo.id, { pick_flag: pickFlag === -1 ? 0 : -1 })}
+                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                    pickFlag === -1
+                      ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/50'
+                      : 'text-zinc-400 hover:bg-zinc-800 hover:text-rose-300'
+                  }`}
+                >
+                  <FlagOff className="h-3.5 w-3.5" />
+                  <span>Reject</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

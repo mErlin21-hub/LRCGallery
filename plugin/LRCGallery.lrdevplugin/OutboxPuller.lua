@@ -157,40 +157,60 @@ function OutboxPuller.runForAllServices(opts)
 
         if plugin_on and auto_ok then
             any_plugin_enabled = true
-            local ok, res = ApiClient.fetchOutbox(settings.serverUrl, settings.syncToken, 0, 50)
-            if ok and type(res) == 'table' then
+            local max_batches = dryRun and 1 or 20
+            for _ = 1, max_batches do
+                local ok, res = ApiClient.fetchOutbox(settings.serverUrl, settings.syncToken, 0, 50)
+                if not ok or type(res) ~= 'table' then
+                    if not silent then
+                        LrDialogs.message('LRCGallery Back-Sync Error', tostring(res), 'warning')
+                        return
+                    end
+                    break
+                end
+
                 if res.back_sync_enabled ~= true then
                     server_disabled_notice = true
-                else
-                    local items = res.items or {}
-                    if #items > 0 then
-                        if dryRun then
-                            for i, item in ipairs(items) do
-                                if i <= 20 then
-                                    preview_lines[#preview_lines + 1] = describe_item(catalog, item)
-                                end
-                            end
-                            if #items > 20 then
-                                preview_lines[#preview_lines + 1] = string.format('...and %d more', #items - 20)
-                            end
-                        else
-                            local ok_w, write_err, applied, skipped, ack_ids = apply_batch(catalog, settings, items)
-                            if ok_w then
-                                total_applied = total_applied + applied
-                                total_skipped = total_skipped + skipped
-                                if #ack_ids > 0 then
-                                    ApiClient.ackOutbox(settings.serverUrl, settings.syncToken, ack_ids)
-                                end
-                            elseif not silent then
-                                LrDialogs.message('LRCGallery Back-Sync Aborted', tostring(write_err), 'warning')
-                                return
-                            end
+                    break
+                end
+
+                local items = res.items or {}
+                if #items == 0 then
+                    break
+                end
+
+                if dryRun then
+                    for i, item in ipairs(items) do
+                        if i <= 20 then
+                            preview_lines[#preview_lines + 1] = describe_item(catalog, item)
                         end
                     end
+                    if #items > 20 then
+                        preview_lines[#preview_lines + 1] = string.format('...and %d more in queue', #items - 20)
+                    end
+                else
+                    local ok_w, write_err, applied, skipped, ack_ids = apply_batch(catalog, settings, items)
+                    if ok_w then
+                        total_applied = total_applied + applied
+                        total_skipped = total_skipped + skipped
+                        if #ack_ids > 0 then
+                            local ack_ok, ack_err = ApiClient.ackOutbox(settings.serverUrl, settings.syncToken, ack_ids)
+                            if not ack_ok then
+                                if not silent then
+                                    LrDialogs.message('LRCGallery Back-Sync Ack Failed', tostring(ack_err), 'warning')
+                                    return
+                                end
+                                break
+                            end
+                        else
+                            break
+                        end
+                    elseif not silent then
+                        LrDialogs.message('LRCGallery Back-Sync Aborted', tostring(write_err), 'warning')
+                        return
+                    else
+                        break
+                    end
                 end
-            elseif not silent then
-                LrDialogs.message('LRCGallery Back-Sync Error', tostring(res), 'warning')
-                return
             end
         end
     end
