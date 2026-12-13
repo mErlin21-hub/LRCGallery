@@ -1,31 +1,43 @@
 # LRCGallery
 
-Self-hosted, Dockerized photo gallery designed to mirror large **Adobe Lightroom Classic** catalogs (60k–200k+ photos) to a NAS or home server for fast multi-device browsing, curation, and Home Screen PWA viewing on iPhone, iPad, TV, and desktop.
+**Self-hosted photo gallery for Adobe Lightroom Classic** — mirror your entire Lightroom Classic catalog (60k–200k+ photos) to a **Synology NAS**, Raspberry Pi, or Docker server for fast multi-device browsing, EXIF inspection, slideshow presentation, and installable **iPhone & iPad Home Screen PWA** viewing.
 
-## Stack
+![LRCGallery Desktop Timeline Grid](docs/screenshots/desktop-grid.png)
 
-- **Backend (`server/`):** Rust (`axum`, `tokio`), SQLite in WAL mode (FTS5 full-text search, dedicated writer actor, nightly `VACUUM INTO` backups), and an in-process media pipeline (`zune-jpeg`, `fast_image_resize`, `libwebp`, `thumbhash`, ICC Display P3 preservation).
-- **Frontend (`web/`):** React, Vite, TypeScript, Tailwind CSS, `@tanstack/react-virtual` justified grid, Events/Folders view, faceted Filter Drawer, EXIF Lightbox (pinch-to-zoom, swipe, keyboard shortcuts), slideshow mode, streaming ZIP downloads, and iPhone/iPad Home Screen PWA support.
-- **Lightroom Classic Plugin (`plugin/LRCGallery.lrdevplugin/`):** Lua Publish Service plus **Smart Sync Catalog** and double-buffered **Fast Backfill** tools with manifest diffing so unchanged or already-uploaded photos are never re-rendered.
+## Why LRCGallery?
 
-## Features
+- **Built for Massive Lightroom Classic Catalogs:** Virtualized justified timeline (`@tanstack/react-virtual`) plus pre-indexed SQLite WAL facet and timeline queries keep 60k–200k+ photo libraries fast even on low-power NAS CPUs.
+- **Zero Duplicate RAW Rendering:** `develop_hash` and `meta_hash` manifest checks skip already-uploaded photos on backfill and sync star ratings, flags, keywords, and folders with **zero JPEG re-export**.
+- **Double-Buffered Chunked Sync:** **Fast Backfill** and **Smart Sync** render chunk `N + 1` in Lightroom while chunk `N` uploads across parallel workers (`100`-photo chunks & `6` parallel uploads by default).
+- **Rich Multi-Device Viewing:** Events/Folders browser, faceted filter drawer (year, camera, lens, keyword, star rating, color label, pick flag), EXIF Lightbox with pinch-to-zoom & swipe, fullscreen slideshow, streaming ZIP downloads, and iOS/iPadOS Home Screen PWA support.
+- **Safe Opt-In Back-Sync (OFF by Default):** Curation from the web UI never touches your Lightroom catalog unless **both** independent switches (`BACK_SYNC_ENABLED` on the server and `Allow pulling ratings & favorites` in the plugin) are turned on, with dry-run preview and a separate collection for family favorites.
 
-- **Large-Catalog Scale:** Tested with 60k+ real photos; virtualized scrolling and pre-indexed facet/timeline bucket queries keep browsing responsive even on low-power NAS hardware (e.g., Synology Intel Celeron).
-- **Zero Duplicate Rendering:** `develop_hash` and `meta_hash` manifest checks skip unchanged photos on backfill and push star/flag/keyword/folder metadata changes without re-exporting JPEGs.
-- **Double-Buffered Chunked Sync:** **Fast Backfill** and **Smart Sync** render chunk `N + 1` in Lightroom while chunk `N` uploads in parallel (`100`-photo chunks and `6` concurrent uploaders by default).
-- **Opt-In Safe Back-Sync (OFF by default):** Curation from the web UI only syncs back to Lightroom Classic when **both** independent switches (`BACK_SYNC_ENABLED` on the server and `Allow pulling ratings & favorites` in the plugin) are enabled, with dry-run preview and a dedicated collection for family favorites.
-- **Installable Mobile PWA:** Includes PNG `apple-touch-icon` assets, Web App Manifest, and standalone iOS/iPadOS layout handling.
+## Screenshots
+
+| EXIF Lightbox & Inspector | Events & Folders View | Mobile PWA (3-Column Grid) |
+| --- | --- | --- |
+| ![Lightbox EXIF Inspector](docs/screenshots/desktop-lightbox.png) | ![Events and Folders](docs/screenshots/desktop-events.png) | ![Mobile Grid PWA](docs/screenshots/mobile-grid.png) |
+
+## Architecture & Tech Stack
+
+- **Backend (`server/`):** Rust (`axum`, `tokio`), SQLite in WAL mode (FTS5 full-text search, dedicated writer actor, automatic nightly `VACUUM INTO` backups), and an in-process media pipeline (`zune-jpeg`, `fast_image_resize`, `libwebp`, `thumbhash`, Display P3 ICC preservation).
+- **Frontend (`web/`):** React, Vite, TypeScript, Tailwind CSS, TanStack Query & Virtual, plus PNG `apple-touch-icon` & standalone iOS/iPadOS PWA support.
+- **Lightroom Classic Plugin (`plugin/LRCGallery.lrdevplugin/`):** Lua Publish Service + **Smart Sync Catalog** + **Fast Backfill** using batch catalog metadata calls and resilient error isolation.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full technical design.
 
 ## Quick Start (Docker Compose)
 
-1. Copy `.env.example` to `.env` and generate a strong `SYNC_TOKEN`:
+1. Clone the repo and create `.env` with a strong `SYNC_TOKEN`:
 
 ```bash
+git clone https://github.com/mErlin21-hub/LRCGallery.git
+cd LRCGallery
 cp .env.example .env
 openssl rand -hex 32
 ```
 
-Set `SYNC_TOKEN` (and adjust `LRCGALLERY_PORT`, `LRCGALLERY_DB_HOST_PATH`, `LRCGALLERY_MEDIA_HOST_PATH`, `TZ`, and `INGEST_WORKERS`) in `.env`.
+Set `SYNC_TOKEN` (and optionally `LRCGALLERY_PORT`, `LRCGALLERY_DB_HOST_PATH`, `LRCGALLERY_MEDIA_HOST_PATH`, `TZ`, and `INGEST_WORKERS`) in `.env`.
 
 2. Build and start the container:
 
@@ -35,15 +47,17 @@ docker compose up -d --build
 
 3. Open `http://localhost:8090` (or `http://your-nas-ip:8090`) in a browser.
 
-For Synology NAS SSH deployment, automated pre-deploy SQLite backups, and instant rollbacks, see [docs/deployment.md](docs/deployment.md). Architecture details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+For Synology NAS SSH deployment, automated pre-deploy SQLite snapshots, and instant rollbacks, see [docs/deployment.md](docs/deployment.md).
 
 ## Lightroom Classic Plugin Setup
 
-See [plugin/LRCGallery.lrdevplugin/README.md](plugin/LRCGallery.lrdevplugin/README.md) for full instructions:
+1. Download **`LRCGallery.lrdevplugin.zip`** from the [Latest GitHub Release](https://github.com/mErlin21-hub/LRCGallery/releases/latest) (or copy `plugin/LRCGallery.lrdevplugin` from this repo).
+2. Unzip it into Lightroom's `Modules` folder (for example, `C:\Users\<You>\AppData\Roaming\Adobe\Lightroom\Modules\LRCGallery.lrdevplugin` on Windows or `~/Library/Application Support/Adobe/Lightroom/Modules/LRCGallery.lrdevplugin` on macOS).
+3. In **Adobe Lightroom Classic**, go to **File → Plug-in Manager... → Add** and select `LRCGallery.lrdevplugin`.
+4. Under **Publish Services → LRCGallery → Set Up...**, enter your server URL and `SYNC_TOKEN`, then click **Test Connection**.
+5. Run **Library → Plug-in Extras → LRCGallery: Fast Backfill (Auto-Chunked)...** for your initial catalog upload, and **LRCGallery: Smart Sync Catalog...** for fast incremental daily syncs afterwards.
 
-1. Copy `plugin/LRCGallery.lrdevplugin` to Lightroom's `Modules` folder and add it in **File → Plug-in Manager...**.
-2. Configure your server URL and `SYNC_TOKEN` under **Publish Services → LRCGallery → Set Up...**, then click **Test Connection**.
-3. Run **Library → Plug-in Extras → LRCGallery: Fast Backfill (Auto-Chunked)...** for your initial catalog upload, and **LRCGallery: Smart Sync Catalog...** for fast daily/recent syncs afterwards.
+See [plugin/LRCGallery.lrdevplugin/README.md](plugin/LRCGallery.lrdevplugin/README.md) for all plugin workflows and options.
 
 ## Security Note
 
