@@ -1020,3 +1020,155 @@ pub fn list_active_lrc_uuids(conn: &Connection) -> Result<Vec<String>, AppError>
     let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
+
+#[derive(Debug, Clone)]
+pub struct WebDavFolderRow {
+    pub id: i64,
+    pub name: String,
+    pub year: i32,
+    pub photo_count: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct WebDavPhotoRow {
+    pub id: i64,
+    pub content_rev: i64,
+    pub filename: String,
+    pub captured_at: i64,
+    pub updated_at: i64,
+    pub file_size_full: i64,
+    pub folder_id: Option<i64>,
+    pub rating: i32,
+    pub family_fav_count: i64,
+}
+
+pub fn list_webdav_years(conn: &Connection) -> Result<Vec<i32>, AppError> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT COALESCE(f.year, 0) AS yr
+         FROM folders f
+         WHERE EXISTS (
+             SELECT 1 FROM photos p
+             WHERE p.folder_id = f.id AND p.is_deleted = 0 AND p.pick_flag != -1
+         )
+         ORDER BY yr DESC",
+    )?;
+    let rows = stmt.query_map([], |r| r.get::<_, i32>(0))?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn list_webdav_folders_for_year(
+    conn: &Connection,
+    year: i32,
+) -> Result<Vec<WebDavFolderRow>, AppError> {
+    let mut stmt = conn.prepare(
+        "SELECT f.id, f.name, COALESCE(f.year, 0) AS yr,
+                COUNT(p.id) AS active_count
+         FROM folders f
+         JOIN photos p ON p.folder_id = f.id
+         WHERE COALESCE(f.year, 0) = ?1 AND p.is_deleted = 0 AND p.pick_flag != -1
+         GROUP BY f.id
+         ORDER BY f.name DESC, f.id ASC",
+    )?;
+    let rows = stmt.query_map([year], |r| {
+        Ok(WebDavFolderRow {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            year: r.get(2)?,
+            photo_count: r.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn list_webdav_photos_for_folder(
+    conn: &Connection,
+    folder_id: i64,
+) -> Result<Vec<WebDavPhotoRow>, AppError> {
+    let mut stmt = conn.prepare(
+        "SELECT id, content_rev, filename, captured_at, updated_at, file_size_full,
+                folder_id, rating, family_fav_count
+         FROM photos
+         WHERE folder_id = ?1 AND is_deleted = 0 AND pick_flag != -1
+         ORDER BY captured_at ASC, id ASC",
+    )?;
+    let rows = stmt.query_map([folder_id], |r| {
+        Ok(WebDavPhotoRow {
+            id: r.get(0)?,
+            content_rev: r.get(1)?,
+            filename: r.get(2)?,
+            captured_at: r.get(3)?,
+            updated_at: r.get(4)?,
+            file_size_full: r.get(5)?,
+            folder_id: r.get(6)?,
+            rating: r.get(7)?,
+            family_fav_count: r.get(8)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn list_webdav_smart_photos(
+    conn: &Connection,
+    kind: &str,
+    limit: usize,
+) -> Result<Vec<WebDavPhotoRow>, AppError> {
+    let filter = match kind {
+        "favorites" => "family_fav_count > 0",
+        "five_stars" => "rating = 5",
+        "four_plus" => "rating >= 4",
+        _ => "1 = 1",
+    };
+    let sql = format!(
+        "SELECT id, content_rev, filename, captured_at, updated_at, file_size_full,
+                folder_id, rating, family_fav_count
+         FROM photos
+         WHERE is_deleted = 0 AND pick_flag != -1 AND {filter}
+         ORDER BY captured_at DESC, id DESC
+         LIMIT ?1"
+    );
+    let capped = limit.clamp(1, 10_000) as i64;
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([capped], |r| {
+        Ok(WebDavPhotoRow {
+            id: r.get(0)?,
+            content_rev: r.get(1)?,
+            filename: r.get(2)?,
+            captured_at: r.get(3)?,
+            updated_at: r.get(4)?,
+            file_size_full: r.get(5)?,
+            folder_id: r.get(6)?,
+            rating: r.get(7)?,
+            family_fav_count: r.get(8)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn get_webdav_photo_by_id(
+    conn: &Connection,
+    id: i64,
+) -> Result<Option<WebDavPhotoRow>, AppError> {
+    let row = conn
+        .query_row(
+            "SELECT id, content_rev, filename, captured_at, updated_at, file_size_full,
+                    folder_id, rating, family_fav_count
+             FROM photos
+             WHERE id = ?1 AND is_deleted = 0 AND pick_flag != -1",
+            [id],
+            |r| {
+                Ok(WebDavPhotoRow {
+                    id: r.get(0)?,
+                    content_rev: r.get(1)?,
+                    filename: r.get(2)?,
+                    captured_at: r.get(3)?,
+                    updated_at: r.get(4)?,
+                    file_size_full: r.get(5)?,
+                    folder_id: r.get(6)?,
+                    rating: r.get(7)?,
+                    family_fav_count: r.get(8)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(row)
+}

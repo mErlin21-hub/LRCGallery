@@ -894,3 +894,231 @@ async fn phase3_auth_outbox_killswitch_tv_pairing_and_backup() {
         .unwrap()
         .starts_with("text/event-stream"));
 }
+
+#[tokio::test]
+async fn webdav_readonly_browsing_and_auth() {
+    use base64::engine::general_purpose::STANDARD as BASE64;
+    use base64::Engine;
+
+    let (app, _tmp) = setup_app();
+    let sync_auth = "Bearer secret-test-token";
+    let boundary = "----LrcWebDavTestBoundary";
+    let jpeg_keep = make_test_jpeg(800, 600);
+    let jpeg_reject = make_test_jpeg(640, 480);
+
+    // 1. Ingest a 5-star kept photo + a rejected photo
+    let mut meta_keep = sample_metadata("dav-keep");
+    meta_keep.rating = 5;
+    meta_keep.pick_flag = 1;
+    let body_keep = build_multipart_body(boundary, &serde_json::to_string(&meta_keep).unwrap(), &jpeg_keep);
+    let r_keep = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/ingest/photos/dav-keep")
+                .header(header::AUTHORIZATION, sync_auth)
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
+                .body(Body::from(body_keep))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r_keep.status(), StatusCode::OK);
+    let kept: IngestPhotoResponse = read_json(r_keep).await;
+
+    // Favorite the kept photo so /webdav/Favorites/ is populated
+    let fav_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PATCH)
+                .uri(format!("/api/v1/photos/{}/curation", kept.id))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    serde_json::to_string(&CurationUpdateRequest {
+                        rating: None,
+                        pick_flag: None,
+                        color_label: None,
+                        toggle_favorite: Some(true),
+                    })
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fav_resp.status(), StatusCode::OK);
+
+    let mut meta_rej = sample_metadata("dav-rej");
+    meta_rej.pick_flag = -1;
+    meta_rej.filename = "REJECTED_SHOT.CR3".into();
+    let body_rej = build_multipart_body(boundary, &serde_json::to_string(&meta_rej).unwrap(), &jpeg_reject);
+    let r_rej = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/ingest/photos/dav-rej")
+                .header(header::AUTHORIZATION, sync_auth)
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
+                .body(Body::from(body_rej))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r_rej.status(), StatusCode::OK);
+    let rejected: IngestPhotoResponse = read_json(r_rej).await;
+
+    // 2. OPTIONS /webdav/ advertises Class 1 read-only DAV
+    let opt_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::OPTIONS)
+                .uri("/webdav/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(opt_resp.status(), StatusCode::OK);
+    assert_eq!(opt_resp.headers().get("dav").unwrap(), "1");
+
+    // 3. PROPFIND /webdav/ returns 207 with root collections
+    let propfind = Method::from_bytes(b"PROPFIND").unwrap();
+    let root_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(propfind.clone())
+                .uri("/webdav/")
+                .header("Depth", "1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(root_resp.status(), StatusCode::MULTI_STATUS);
+    let root_xml = String::from_utf8(root_resp.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
+    assert!(root_xml.contains("/webdav/Events/"));
+    assert!(root_xml.contains("/webdav/Favorites/"));
+    assert!(root_xml.contains("/webdav/5%20Stars/"));
+    assert!(root_xml.contains("/webdav/Recent/"));
+
+    // 4. PROPFIND /webdav/Recent/ includes kept photo and excludes rejected photo
+    let recent_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(propfind.clone())
+                .uri("/webdav/Recent/")
+                .header("Depth", "1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(recent_resp.status(), StatusCode::MULTI_STATUS);
+    let recent_xml = String::from_utf8(recent_resp.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
+    let kept_href_suffix = format!("_{}.jpg", kept.id);
+    let rej_href_suffix = format!("_{}.jpg", rejected.id);
+    assert!(recent_xml.contains(&kept_href_suffix));
+    assert!(!recent_xml.contains(&rej_href_suffix));
+
+    // Extract exact href for kept file
+    let start_pos = recent_xml.find("/webdav/Recent/2").unwrap();
+    let end_pos = recent_xml[start_pos..].find("</d:href>").unwrap() + start_pos;
+    let file_href = &recent_xml[start_pos..end_pos];
+
+    // 5. GET, HEAD, and byte Range on file_href return exact full JPEG bytes
+    let get_resp = app
+        .clone()
+        .oneshot(Request::builder().uri(file_href).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(get_resp.status(), StatusCode::OK);
+    assert_eq!(get_resp.headers().get(header::CONTENT_TYPE).unwrap(), "image/jpeg");
+    let full_bytes = get_resp.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(full_bytes.as_ref(), jpeg_keep.as_slice());
+
+    let range_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(file_href)
+                .header(header::RANGE, "bytes=0-15")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(range_resp.status(), StatusCode::PARTIAL_CONTENT);
+    let partial = range_resp.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(partial.as_ref(), &jpeg_keep[..16]);
+
+    // 6. Read-only write protection returns 405 Method Not Allowed
+    let del_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::DELETE)
+                .uri(file_href)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(del_resp.status(), StatusCode::METHOD_NOT_ALLOWED);
+
+    // 7. After Owner setup, WebDAV enforces HTTP Basic Auth
+    let setup_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/auth/setup")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(r#"{"username":"owner","display_name":"Owner","password":"owner-pass-123"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(setup_resp.status(), StatusCode::OK);
+
+    let unauth_dav = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(propfind.clone())
+                .uri("/webdav/")
+                .header("Depth", "1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(unauth_dav.status(), StatusCode::UNAUTHORIZED);
+    assert!(unauth_dav
+        .headers()
+        .get(header::WWW_AUTHENTICATE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .starts_with("Basic"));
+
+    let basic_cred = BASE64.encode("owner:owner-pass-123");
+    let auth_dav = app
+        .oneshot(
+            Request::builder()
+                .method(propfind)
+                .uri("/webdav/")
+                .header(header::AUTHORIZATION, format!("Basic {basic_cred}"))
+                .header("Depth", "1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(auth_dav.status(), StatusCode::MULTI_STATUS);
+}

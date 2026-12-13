@@ -5,6 +5,7 @@ pub mod events;
 pub mod exports;
 pub mod ingest;
 pub mod photos;
+pub mod webdav;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -15,7 +16,7 @@ use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{any, delete, get, patch, post};
 use axum::{Json, Router};
 use tokio::sync::broadcast;
 use tower_http::cors::CorsLayer;
@@ -172,9 +173,16 @@ pub fn build_router(state: AppState) -> Router {
         ))
         .service(ServeDir::new(&state.media_root));
 
-    let mut router = Router::new()
+    let api_and_media = Router::new()
         .nest("/api/v1", api_routes)
-        .nest_service("/media", media_service);
+        .nest_service("/media", media_service)
+        .layer(CorsLayer::permissive());
+
+    let mut router = Router::new()
+        .merge(api_and_media)
+        .route("/webdav", any(webdav::handle_webdav))
+        .route("/webdav/", any(webdav::handle_webdav))
+        .route("/webdav/{*path}", any(webdav::handle_webdav));
 
     if let Some(ref dist_dir) = state.web_dist_dir {
         let index_file = dist_dir.join("index.html");
@@ -186,7 +194,6 @@ pub fn build_router(state: AppState) -> Router {
 
     router
         .layer(DefaultBodyLimit::max(state.max_upload_bytes))
-        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }

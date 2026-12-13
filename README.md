@@ -55,9 +55,17 @@ For Synology NAS SSH deployment, automated pre-deploy SQLite snapshots, and inst
 2. Unzip it into Lightroom's `Modules` folder (for example, `C:\Users\<You>\AppData\Roaming\Adobe\Lightroom\Modules\LRCGallery.lrdevplugin` on Windows or `~/Library/Application Support/Adobe/Lightroom/Modules/LRCGallery.lrdevplugin` on macOS).
 3. In **Adobe Lightroom Classic**, go to **File → Plug-in Manager... → Add** and select `LRCGallery.lrdevplugin`.
 4. Under **Publish Services → LRCGallery → Set Up...**, enter your server URL and `SYNC_TOKEN`, then click **Test Connection**.
-5. Run **Library → Plug-in Extras → LRCGallery: Fast Backfill (Auto-Chunked)...** for your initial catalog upload, and **LRCGallery: Smart Sync Catalog...** for fast incremental daily syncs afterwards.
+5. Run **Library → Plug-in Extras → LRCGallery: Fast Backfill (Auto-Chunked)...** for your initial catalog upload, and **LRCGallery: Sync Now (Push & Pull)...** for fast incremental two-way syncs afterwards.
 
 See [plugin/LRCGallery.lrdevplugin/README.md](plugin/LRCGallery.lrdevplugin/README.md) for all plugin workflows and options.
+
+## Apple TV & Finder Access (Read-Only WebDAV)
+
+LRCGallery exposes a built-in, zero-extra-storage **read-only WebDAV** endpoint at `http://<your-server>:8090/webdav/` organizing your catalog into virtual folders (`Events/<Year>/<Event>/`, `Favorites/`, `5 Stars/`, `4+ Stars/`, and `Recent/`) streaming your full-resolution JPEGs:
+
+- **Apple TV (`tvOS`):** Connect **Pixette**, **Owlfiles**, **FE File Explorer**, **Davvy**, or **Infuse** to `http://<your-server>:8090/webdav/` for 4K slideshows with zero App Store sideloading or 7-day certificate expiry.
+- **macOS Finder / iPad Files:** Use **Connect to Server (`⌘K`)** with the same `/webdav/` URL.
+- **Authentication:** If Owner/Family accounts are configured in Web **Admin**, enter your LRCGallery username & password via HTTP Basic Auth.
 
 ## Security Note
 
