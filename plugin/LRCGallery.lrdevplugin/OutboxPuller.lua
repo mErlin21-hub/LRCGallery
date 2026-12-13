@@ -76,7 +76,11 @@ local function apply_batch(catalog, settings, items)
                     if item.change_type == 'rating' and settings.backSyncRatings == true then
                         local r = math.floor(tonumber(p.rating) or 0)
                         if r >= 0 and r <= 5 then
-                            photo:setRawMetadata('rating', (r == 0) and nil or r)
+                            if r == 0 then
+                                photo:setRawMetadata('rating', nil)
+                            else
+                                photo:setRawMetadata('rating', r)
+                            end
                             _G.LRCGALLERY_APPLIED_META[uuid] = os.time()
                             applied_count = applied_count + 1
                         else
