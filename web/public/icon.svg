@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#181920" />
+      <stop offset="100%" stop-color="#09090c" />
+    </linearGradient>
+    <linearGradient id="amber" x1="36" y1="36" x2="92" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <radialGradient id="glass" cx="56" cy="54" r="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#27272f" />
+      <stop offset="100%" stop-color="#09090c" />
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)" />
+  <circle cx="64" cy="64" r="38" stroke="#3f3f46" stroke-width="3.5" />
+  <circle cx="64" cy="64" r="31" stroke="url(#amber)" stroke-width="4.5" />
+  <circle cx="64" cy="64" r="20" fill="url(#glass)" stroke="#52525b" stroke-width="1.5" />
+  <path d="M52 50L70 46M70 46L79 64M79 64L71 80M71 80L53 82M53 82L45 64M45 64L52 50" stroke="url(#amber)" stroke-width="2.5" stroke-linejoin="round" opacity="0.9" />
+  <circle cx="64" cy="64" r="9.5" stroke="#fbbf24" stroke-width="2.2" />
+  <circle cx="59" cy="59" r="3" fill="#ffffff" opacity="0.35" />
+  <circle cx="94" cy="34" r="4" fill="#fbbf24" />
+</svg>

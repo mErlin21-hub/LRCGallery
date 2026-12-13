@@ -1,0 +1,37 @@
+services:
+  lrcgallery:
+    build: .
+    container_name: lrcgallery
+    ports:
+      - "${LRCGALLERY_PORT:-8090}:8090"
+    volumes:
+      - type: bind
+        source: ${LRCGALLERY_DB_HOST_PATH:?Set LRCGALLERY_DB_HOST_PATH to the absolute SQLite directory}
+        target: /data/db
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${LRCGALLERY_MEDIA_HOST_PATH:?Set LRCGALLERY_MEDIA_HOST_PATH to the absolute media cache directory}
+        target: /data/media
+        bind:
+          create_host_path: false
+    environment:
+      - TZ=${TZ:-UTC}
+      - LISTEN_ADDR=0.0.0.0:8090
+      - DB_PATH=/data/db/gallery.db
+      - BACKUP_DIR=/data/db/backups
+      - BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-14}
+      - MEDIA_ROOT=/data/media
+      - WEB_DIST_DIR=/app/web-dist
+      - SYNC_TOKEN=${SYNC_TOKEN:?Set SYNC_TOKEN in .env}
+      - INGEST_WORKERS=${INGEST_WORKERS:-2}
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-64}
+      - BACK_SYNC_ENABLED=${BACK_SYNC_ENABLED:-false}
+      - RUST_LOG=${RUST_LOG:-lrcgallery_server=info,tower_http=info}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/api/v1/health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

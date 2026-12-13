@@ -1,0 +1,22 @@
+# Rust
+server/target/
+**/*.rs.bk
+
+# Web
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Environment, Local Deploy Config & Local Data
+.env
+.env.*
+!.env.example
+.deploy/
+.deploy.env
+*.db
+*.db-wal
+*.db-shm
+*.log
+data/
+backups/
+**/.DS_Store

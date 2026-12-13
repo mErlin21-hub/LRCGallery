@@ -1,0 +1,33 @@
+.git
+.deploy
+.deploy.env
+
+# Build caches & dependencies rebuilt inside Docker
+server/target
+web/node_modules
+web/dist
+
+# Non-container files
+plugin
+docs
+scripts
+ARCHITECTURE.md
+gemini-code-*.md
+
+# Runtime state and local secrets should never enter the Docker build context.
+data
+backups
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.*
+credentials.*
+
+.DS_Store
+Thumbs.db
