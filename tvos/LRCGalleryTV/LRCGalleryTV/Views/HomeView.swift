@@ -12,7 +12,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 36) {
+                VStack(alignment: .leading, spacing: 28) {
                     heroSection
 
                     if !model.folders.isEmpty {
@@ -55,7 +55,7 @@ struct HomeView: View {
     private var heroSection: some View {
         Color.studioSurface
             .frame(maxWidth: .infinity)
-            .frame(height: 460)
+            .frame(height: 400)
             .overlay {
                 if let hero = heroPhoto {
                     RemoteImageView(
@@ -66,7 +66,6 @@ struct HomeView: View {
                     )
                 }
             }
-            .clipped()
             .overlay {
                 LinearGradient(
                     colors: [
@@ -86,7 +85,7 @@ struct HomeView: View {
                 )
             }
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 10) {
                         Image(systemName: "camera.aperture")
                             .foregroundStyle(Color.studioAmber)
@@ -97,7 +96,7 @@ struct HomeView: View {
                     }
 
                     Text(heroHeadline)
-                        .font(.system(size: 50, weight: .bold, design: .rounded))
+                        .font(.system(size: 46, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(2)
 
@@ -152,8 +151,9 @@ struct HomeView: View {
                     .padding(.top, 4)
                 }
                 .padding(.horizontal, 48)
-                .padding(.bottom, 40)
+                .padding(.bottom, 28)
             }
+            .clipped()
             .focusSection()
     }
 
@@ -183,6 +183,7 @@ struct HomeView: View {
                 .padding(.horizontal, 48)
                 .padding(.vertical, 16)
             }
+            .scrollClipDisabled()
         }
         .focusSection()
     }
@@ -230,7 +231,7 @@ struct HomeView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 22) {
                     ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
-                        PhotoCardView(photo: photo) {
+                        PhotoCardView(photo: photo, width: 300) {
                             model.openViewer(
                                 title: title,
                                 photos: photos,
@@ -239,12 +240,12 @@ struct HomeView: View {
                                 filter: filter
                             )
                         }
-                        .frame(width: 300)
                     }
                 }
                 .padding(.horizontal, 48)
                 .padding(.vertical, 16)
             }
+            .scrollClipDisabled()
         }
         .focusSection()
     }
