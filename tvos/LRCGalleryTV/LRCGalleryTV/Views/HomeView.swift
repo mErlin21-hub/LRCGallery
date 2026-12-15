@@ -120,8 +120,11 @@ struct HomeView: View {
                                 filter: filter
                             )
                         } label: {
-                            Label("Play 4K Slideshow", systemImage: "play.fill")
-                                .padding(.horizontal, 12)
+                            Label(
+                                !model.homeFiveStars.isEmpty ? "Play 5★ Slideshow" : "Play 4K Slideshow",
+                                systemImage: "play.fill"
+                            )
+                            .padding(.horizontal, 12)
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.studioAmber)

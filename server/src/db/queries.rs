@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{params_from_iter, Connection, OptionalExtension};
@@ -220,7 +220,11 @@ pub fn list_photos(
         sql_filter.where_clause.push_str(" AND p.pick_flag != -1");
     }
 
-    let query_limit = if is_random { limit } else { limit + 1 };
+    let query_limit = if is_random {
+        (limit * 4).clamp(limit, 1500)
+    } else {
+        limit + 1
+    };
     sql_filter
         .params
         .push(SqlValue::Integer(query_limit as i64));
@@ -235,7 +239,8 @@ pub fn list_photos(
     let sql = format!(
         "SELECT p.id, p.lrc_uuid, p.content_rev, p.meta_rev, p.captured_at,
                 p.width, p.height, p.aspect_ratio, p.thumbhash, p.dominant_hex,
-                p.rating, p.pick_flag, p.color_label, p.family_fav_count
+                p.rating, p.pick_flag, p.color_label, p.family_fav_count,
+                p.folder_id
          FROM photos p
          WHERE {}
          ORDER BY {}
@@ -247,37 +252,72 @@ pub fn list_photos(
     let rows = stmt.query_map(params_from_iter(sql_filter.params), |r| {
         let id: i64 = r.get(0)?;
         let content_rev: i64 = r.get(2)?;
-        Ok(PhotoSummary {
-            id,
-            lrc_uuid: r.get(1)?,
-            content_rev,
-            meta_rev: r.get(3)?,
-            captured_at: r.get(4)?,
-            width: r.get(5)?,
-            height: r.get(6)?,
-            aspect_ratio: r.get(7)?,
-            thumbhash: r.get(8)?,
-            dominant_hex: r.get(9)?,
-            rating: r.get(10)?,
-            pick_flag: r.get(11)?,
-            color_label: r.get(12)?,
-            family_fav_count: r.get(13)?,
-            thumb_url: url_for(MediaTier::Thumb, id, content_rev),
-            view_url: url_for(MediaTier::View, id, content_rev),
-            full_url: url_for(MediaTier::Full, id, content_rev),
-        })
+        let folder_id: Option<i64> = r.get(14)?;
+        Ok((
+            folder_id,
+            PhotoSummary {
+                id,
+                lrc_uuid: r.get(1)?,
+                content_rev,
+                meta_rev: r.get(3)?,
+                captured_at: r.get(4)?,
+                width: r.get(5)?,
+                height: r.get(6)?,
+                aspect_ratio: r.get(7)?,
+                thumbhash: r.get(8)?,
+                dominant_hex: r.get(9)?,
+                rating: r.get(10)?,
+                pick_flag: r.get(11)?,
+                color_label: r.get(12)?,
+                family_fav_count: r.get(13)?,
+                thumb_url: url_for(MediaTier::Thumb, id, content_rev),
+                view_url: url_for(MediaTier::View, id, content_rev),
+                full_url: url_for(MediaTier::Full, id, content_rev),
+            },
+        ))
     })?;
 
-    let mut items = Vec::with_capacity(limit + 1);
-    for row in rows {
-        items.push(row?);
-    }
+    let (items, next_cursor) = if is_random {
+        let mut bucket_index: HashMap<Option<i64>, usize> = HashMap::new();
+        let mut buckets: Vec<VecDeque<PhotoSummary>> = Vec::new();
+        for row in rows {
+            let (folder_id, photo) = row?;
+            if let Some(&idx) = bucket_index.get(&folder_id) {
+                buckets[idx].push_back(photo);
+            } else {
+                let idx = buckets.len();
+                bucket_index.insert(folder_id, idx);
+                let mut q = VecDeque::new();
+                q.push_back(photo);
+                buckets.push(q);
+            }
+        }
 
-    let next_cursor = if !is_random && items.len() > limit {
-        items.truncate(limit);
-        items.last().map(|p| format!("{}:{}", p.captured_at, p.id))
+        let mut interleaved = Vec::with_capacity(limit);
+        let mut cursor_bucket = 0;
+        let mut empty_streak = 0;
+        while interleaved.len() < limit && !buckets.is_empty() && empty_streak < buckets.len() {
+            if let Some(photo) = buckets[cursor_bucket].pop_front() {
+                interleaved.push(photo);
+                empty_streak = 0;
+            } else {
+                empty_streak += 1;
+            }
+            cursor_bucket = (cursor_bucket + 1) % buckets.len();
+        }
+        (interleaved, None)
     } else {
-        None
+        let mut list = Vec::with_capacity(limit + 1);
+        for row in rows {
+            list.push(row?.1);
+        }
+        let cursor = if list.len() > limit {
+            list.truncate(limit);
+            list.last().map(|p| format!("{}:{}", p.captured_at, p.id))
+        } else {
+            None
+        };
+        (list, cursor)
     };
 
     Ok(PhotoPageResponse { items, next_cursor })

@@ -296,7 +296,7 @@ final class AppModel {
             initialIndex: targetIndex,
             autoStartSlideshow: autoStartSlideshow,
             isShuffled: shuffledNow,
-            filter: autoStartSlideshow && settings.slideshowOrder != .newestFirst ? nil : filter,
+            filter: filter,
             nextCursor: autoStartSlideshow && settings.slideshowOrder != .newestFirst ? nil : nextCursor
         )
     }

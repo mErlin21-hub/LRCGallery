@@ -295,7 +295,7 @@ struct FullScreenViewerView: View {
                                 .font(.caption)
                                 .foregroundStyle(Color.studioAmber)
                         }
-                        Text("\(currentIndex + 1) / \(photos.count)")
+                        Text("\(session.title) · \(currentIndex + 1) / \(photos.count)")
                             .font(.callout.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -405,7 +405,19 @@ struct FullScreenViewerView: View {
 
     private func advanceSlideshow() {
         guard !photos.isEmpty else { return }
-        currentIndex = (currentIndex + 1) % photos.count
+        if isShuffled && currentIndex + 1 >= photos.count {
+            if photos.count > 1 {
+                let lastID = photos.last?.id
+                var reshuffled = photos.shuffled()
+                if reshuffled.first?.id == lastID, let altIdx = reshuffled.indices.dropFirst().randomElement() {
+                    reshuffled.swapAt(0, altIdx)
+                }
+                photos = reshuffled
+            }
+            currentIndex = 0
+        } else {
+            currentIndex = (currentIndex + 1) % photos.count
+        }
     }
 
     private func toggleSlideshow() {
