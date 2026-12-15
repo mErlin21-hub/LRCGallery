@@ -248,6 +248,8 @@ async fn end_to_end_ingest_browse_metadata_reedit_and_delete() {
     assert_eq!(list_resp.status(), StatusCode::OK);
     let page: PhotoPageResponse = read_json(list_resp).await;
     assert_eq!(page.items.len(), 1);
+    assert!(!page.items[0].full_url.is_empty());
+    assert!(page.items[0].full_url.ends_with(".jpg"));
 
     let detail_resp = app
         .clone()

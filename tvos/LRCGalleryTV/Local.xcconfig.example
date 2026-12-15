@@ -1,0 +1,5 @@
+// Copy this file to Local.xcconfig (which is gitignored) and fill in your Apple Team ID.
+// Find your Team ID in Xcode Settings -> Accounts or Xcode Signing & Capabilities.
+//
+// DEVELOPMENT_TEAM = YOUR_10_CHAR_TEAM_ID
+// LRCGALLERY_BUNDLE_ID = com.yourname.lrcgallerytv

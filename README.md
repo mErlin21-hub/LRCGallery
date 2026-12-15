@@ -59,13 +59,13 @@ For Synology NAS SSH deployment, automated pre-deploy SQLite snapshots, and inst
 
 See [plugin/LRCGallery.lrdevplugin/README.md](plugin/LRCGallery.lrdevplugin/README.md) for all plugin workflows and options.
 
-## Apple TV & Finder Access (Read-Only WebDAV)
+## Apple TV (`tvOS`) & Finder Access
 
-LRCGallery exposes a built-in, zero-extra-storage **read-only WebDAV** endpoint at `http://<your-server>:8090/webdav/` organizing your catalog into virtual folders (`Events/<Year>/<Event>/`, `Favorites/`, `5 Stars/`, `4+ Stars/`, and `Recent/`) streaming your full-resolution JPEGs:
+LRCGallery gives you two ways to view your catalog on Apple TV:
 
-- **Apple TV (`tvOS`):** Connect **Pixette**, **Owlfiles**, or **FE File Explorer** to `http://<your-server>:8090/webdav/` for 4K slideshows with zero App Store sideloading or 7-day certificate expiry.
-- **macOS Finder / iPad Files:** Use **Connect to Server (`⌘K`)** with the same `/webdav/` URL.
-- **Authentication:** If Owner/Family accounts are configured in Web **Admin**, enter your LRCGallery username & password via HTTP Basic Auth.
+- **Native Apple TV App (`tvos/LRCGalleryTV`):** Built-in SwiftUI `tvOS` app streaming true **3840px 4K** JPEGs with Home hero & shelves, Events, Search, and a Crossfade / Ken Burns slideshow engine — completely free via Xcode. See [tvos/LRCGalleryTV/README.md](tvos/LRCGalleryTV/README.md) for wireless installation steps.
+- **Read-Only WebDAV (`/webdav/`):** Exposes `Events/<Year>/<Event>/`, `Favorites/`, `5 Stars/`, `4+ Stars/`, and `Recent/` at `http://<your-server>:8090/webdav/` for third-party Apple TV WebDAV photo viewers (**Pixette**, **Owlfiles**, **FE File Explorer**) or **macOS Finder (`⌘K`)**.
+- **Authentication:** If Owner/Family accounts are configured in Web **Admin**, enter your LRCGallery username & password for WebDAV HTTP Basic Auth or use **TV Pairing** 6-digit PINs for the native `tvOS` app.
 
 ## Security Note
 

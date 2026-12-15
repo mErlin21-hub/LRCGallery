@@ -1,0 +1,366 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F3D47E861B809AD268E55DB4 /* LRCGalleryTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D99A9791EE9B39542168FF7 /* LRCGalleryTVApp.swift */; };
+		E52DB909628F25DF0EE0833D /* APIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9087DAE3D10891149F63EF48 /* APIModels.swift */; };
+		A68B1B14797AA019BA62551F /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01411E608F1BAC9B81BAC50C /* AppSettings.swift */; };
+		69FAD3B0E114D22E8E832FBD /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9BE4C8BC9509E5DCAE6B96 /* APIClient.swift */; };
+		1FC5AE7642CBE7F2644A8D78 /* ImagePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61F63E8EC9CB46C7689A87D2 /* ImagePipeline.swift */; };
+		A8C431132CE86808A9B5A5D2 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3B92F3A6E4B3DF4BA2E693 /* AppModel.swift */; };
+		DF38ED404184F4CF5E671529 /* RemoteImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 792B839F1273A2DC4A40C95E /* RemoteImageView.swift */; };
+		4567A6A30F8811056B2BCCC6 /* PhotoCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90E14276FF14048CF4F17C88 /* PhotoCardView.swift */; };
+		EEFCA56EE4A2911AAA2F1946 /* EventCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79031709D1EAA88825B5290 /* EventCardView.swift */; };
+		C96A7D43D2BE0E39C17F4167 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81DF87DF31545CE4C877FE3 /* OnboardingView.swift */; };
+		8076B9DC23D25F908DE866A1 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 327225AC30BF95BE5F43508F /* MainTabView.swift */; };
+		8C9A045F095DE27730A2B7E8 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 736DD14A530EF8B26975D22D /* HomeView.swift */; };
+		AFCF50F01832E659A9888031 /* EventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CFB072C42826CB41B916615 /* EventsView.swift */; };
+		C6A2DB84285BAB4D6E50480B /* PhotosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F93319BFD2463873017E026 /* PhotosView.swift */; };
+		BE21E9176EB9BA6AE871C0C0 /* CollectionsSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3297265C3A602946EC2A7A0A /* CollectionsSearchView.swift */; };
+		58BE48FAC4D5308784B82CB6 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADA6F1DB7C770A1B06E0FF7 /* SettingsView.swift */; };
+		00F8A8114AE69418F7046080 /* FullScreenViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C558FA5918DC4183FA9BCE4 /* FullScreenViewerView.swift */; };
+		2A31FDEFB61D15D061023872 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CBD3573579FBA164D5E07DD9 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		7D99A9791EE9B39542168FF7 /* LRCGalleryTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LRCGalleryTVApp.swift"; path = "LRCGalleryTVApp.swift"; sourceTree = "<group>"; };
+		9087DAE3D10891149F63EF48 /* APIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "APIModels.swift"; path = "LRCGalleryTV/Models/APIModels.swift"; sourceTree = "<group>"; };
+		01411E608F1BAC9B81BAC50C /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppSettings.swift"; path = "LRCGalleryTV/Models/AppSettings.swift"; sourceTree = "<group>"; };
+		FB9BE4C8BC9509E5DCAE6B96 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "APIClient.swift"; path = "LRCGalleryTV/Services/APIClient.swift"; sourceTree = "<group>"; };
+		61F63E8EC9CB46C7689A87D2 /* ImagePipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ImagePipeline.swift"; path = "LRCGalleryTV/Services/ImagePipeline.swift"; sourceTree = "<group>"; };
+		7D3B92F3A6E4B3DF4BA2E693 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppModel.swift"; path = "LRCGalleryTV/ViewModels/AppModel.swift"; sourceTree = "<group>"; };
+		792B839F1273A2DC4A40C95E /* RemoteImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RemoteImageView.swift"; path = "LRCGalleryTV/Components/RemoteImageView.swift"; sourceTree = "<group>"; };
+		90E14276FF14048CF4F17C88 /* PhotoCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PhotoCardView.swift"; path = "LRCGalleryTV/Components/PhotoCardView.swift"; sourceTree = "<group>"; };
+		E79031709D1EAA88825B5290 /* EventCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EventCardView.swift"; path = "LRCGalleryTV/Components/EventCardView.swift"; sourceTree = "<group>"; };
+		E81DF87DF31545CE4C877FE3 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OnboardingView.swift"; path = "LRCGalleryTV/Views/OnboardingView.swift"; sourceTree = "<group>"; };
+		327225AC30BF95BE5F43508F /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MainTabView.swift"; path = "LRCGalleryTV/Views/MainTabView.swift"; sourceTree = "<group>"; };
+		736DD14A530EF8B26975D22D /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HomeView.swift"; path = "LRCGalleryTV/Views/HomeView.swift"; sourceTree = "<group>"; };
+		6CFB072C42826CB41B916615 /* EventsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EventsView.swift"; path = "LRCGalleryTV/Views/EventsView.swift"; sourceTree = "<group>"; };
+		5F93319BFD2463873017E026 /* PhotosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PhotosView.swift"; path = "LRCGalleryTV/Views/PhotosView.swift"; sourceTree = "<group>"; };
+		3297265C3A602946EC2A7A0A /* CollectionsSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CollectionsSearchView.swift"; path = "LRCGalleryTV/Views/CollectionsSearchView.swift"; sourceTree = "<group>"; };
+		BADA6F1DB7C770A1B06E0FF7 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "LRCGalleryTV/Views/SettingsView.swift"; sourceTree = "<group>"; };
+		3C558FA5918DC4183FA9BCE4 /* FullScreenViewerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FullScreenViewerView.swift"; path = "LRCGalleryTV/Views/FullScreenViewerView.swift"; sourceTree = "<group>"; };
+		DC8E9B579382847CC4482DE8 /* LRCGalleryTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LRCGalleryTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		381086AFBA10E22A2D6F5CBF /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Base.xcconfig; path = Config/Base.xcconfig; sourceTree = "<group>"; };
+		73AB7E69F69704028D664F8F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = LRCGalleryTV/Info.plist; sourceTree = "<group>"; };
+		CBD3573579FBA164D5E07DD9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = LRCGalleryTV/Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		68ED96E173B8E85EFF925036 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		7676B53DFEEF6FB701E1F297 = {
+			isa = PBXGroup;
+			children = (
+				E3C0FDEDDE6DA7B5A44244EF /* Config */,
+				7D99A9791EE9B39542168FF7 /* LRCGalleryTVApp.swift */,
+				CDE983A65DAF829BA6FCB07D /* LRCGalleryTV */,
+				0120EDA677CAB5FD065D8098 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0120EDA677CAB5FD065D8098 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DC8E9B579382847CC4482DE8 /* LRCGalleryTV.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E3C0FDEDDE6DA7B5A44244EF /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				381086AFBA10E22A2D6F5CBF /* Base.xcconfig */,
+			);
+			name = Config;
+			sourceTree = "<group>";
+		};
+		CDE983A65DAF829BA6FCB07D /* LRCGalleryTV */ = {
+			isa = PBXGroup;
+			children = (
+				CBD3573579FBA164D5E07DD9 /* Assets.xcassets */,
+				73AB7E69F69704028D664F8F /* Info.plist */,
+				A3BA76323032FD932E8C466B /* Models */,
+				00A3F98365696328A139FDF3 /* Services */,
+				3D181AAB0C154D1B51C7E142 /* ViewModels */,
+				05F8A780747A84C9EFF46270 /* Components */,
+				5FB2486DDCB9D3E9D088C7EF /* Views */,
+			);
+			name = LRCGalleryTV;
+			sourceTree = "<group>";
+		};
+		A3BA76323032FD932E8C466B /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				9087DAE3D10891149F63EF48 /* APIModels.swift */,
+				01411E608F1BAC9B81BAC50C /* AppSettings.swift */,
+			);
+			name = Models;
+			sourceTree = "<group>";
+		};
+		00A3F98365696328A139FDF3 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				FB9BE4C8BC9509E5DCAE6B96 /* APIClient.swift */,
+				61F63E8EC9CB46C7689A87D2 /* ImagePipeline.swift */,
+			);
+			name = Services;
+			sourceTree = "<group>";
+		};
+		3D181AAB0C154D1B51C7E142 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				7D3B92F3A6E4B3DF4BA2E693 /* AppModel.swift */,
+			);
+			name = ViewModels;
+			sourceTree = "<group>";
+		};
+		05F8A780747A84C9EFF46270 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				792B839F1273A2DC4A40C95E /* RemoteImageView.swift */,
+				90E14276FF14048CF4F17C88 /* PhotoCardView.swift */,
+				E79031709D1EAA88825B5290 /* EventCardView.swift */,
+			);
+			name = Components;
+			sourceTree = "<group>";
+		};
+		5FB2486DDCB9D3E9D088C7EF /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				E81DF87DF31545CE4C877FE3 /* OnboardingView.swift */,
+				327225AC30BF95BE5F43508F /* MainTabView.swift */,
+				736DD14A530EF8B26975D22D /* HomeView.swift */,
+				6CFB072C42826CB41B916615 /* EventsView.swift */,
+				5F93319BFD2463873017E026 /* PhotosView.swift */,
+				3297265C3A602946EC2A7A0A /* CollectionsSearchView.swift */,
+				BADA6F1DB7C770A1B06E0FF7 /* SettingsView.swift */,
+				3C558FA5918DC4183FA9BCE4 /* FullScreenViewerView.swift */,
+			);
+			name = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		66FED6DC01C986648FC2F44C /* LRCGalleryTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F3DF2AE9F5335B302DECC165 /* Build configuration list for PBXNativeTarget "LRCGalleryTV" */;
+			buildPhases = (
+				2A976C55E781D531D45C10A3 /* Sources */,
+				68ED96E173B8E85EFF925036 /* Frameworks */,
+				D358F9953273580C5B97B1E2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LRCGalleryTV;
+			productName = LRCGalleryTV;
+			productReference = DC8E9B579382847CC4482DE8 /* LRCGalleryTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					66FED6DC01C986648FC2F44C = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = E9423F129CAA9803776709E2 /* Build configuration list for PBXProject "LRCGalleryTV" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7676B53DFEEF6FB701E1F297;
+			productRefGroup = 0120EDA677CAB5FD065D8098 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				66FED6DC01C986648FC2F44C /* LRCGalleryTV */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D358F9953273580C5B97B1E2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2A31FDEFB61D15D061023872 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2A976C55E781D531D45C10A3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F3D47E861B809AD268E55DB4 /* LRCGalleryTVApp.swift in Sources */,
+				E52DB909628F25DF0EE0833D /* APIModels.swift in Sources */,
+				A68B1B14797AA019BA62551F /* AppSettings.swift in Sources */,
+				69FAD3B0E114D22E8E832FBD /* APIClient.swift in Sources */,
+				1FC5AE7642CBE7F2644A8D78 /* ImagePipeline.swift in Sources */,
+				A8C431132CE86808A9B5A5D2 /* AppModel.swift in Sources */,
+				DF38ED404184F4CF5E671529 /* RemoteImageView.swift in Sources */,
+				4567A6A30F8811056B2BCCC6 /* PhotoCardView.swift in Sources */,
+				EEFCA56EE4A2911AAA2F1946 /* EventCardView.swift in Sources */,
+				C96A7D43D2BE0E39C17F4167 /* OnboardingView.swift in Sources */,
+				8076B9DC23D25F908DE866A1 /* MainTabView.swift in Sources */,
+				8C9A045F095DE27730A2B7E8 /* HomeView.swift in Sources */,
+				AFCF50F01832E659A9888031 /* EventsView.swift in Sources */,
+				C6A2DB84285BAB4D6E50480B /* PhotosView.swift in Sources */,
+				BE21E9176EB9BA6AE871C0C0 /* CollectionsSearchView.swift in Sources */,
+				58BE48FAC4D5308784B82CB6 /* SettingsView.swift in Sources */,
+				00F8A8114AE69418F7046080 /* FullScreenViewerView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		FE241422F745C3F61E24AB63 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 381086AFBA10E22A2D6F5CBF /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		1C762C7D196C4664B05D2D59 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 381086AFBA10E22A2D6F5CBF /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		2A2C06333606F2379CC6FB34 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 381086AFBA10E22A2D6F5CBF /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LRCGalleryTV/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LRCGALLERY_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		54E72E1A1C50CB027A626CEB /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 381086AFBA10E22A2D6F5CBF /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LRCGalleryTV/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LRCGALLERY_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E9423F129CAA9803776709E2 /* Build configuration list for PBXProject "LRCGalleryTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FE241422F745C3F61E24AB63 /* Debug */,
+				1C762C7D196C4664B05D2D59 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F3DF2AE9F5335B302DECC165 /* Build configuration list for PBXNativeTarget "LRCGalleryTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2A2C06333606F2379CC6FB34 /* Debug */,
+				54E72E1A1C50CB027A626CEB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}

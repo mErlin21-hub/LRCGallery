@@ -252,6 +252,7 @@ pub fn list_photos(
             family_fav_count: r.get(13)?,
             thumb_url: url_for(MediaTier::Thumb, id, content_rev),
             view_url: url_for(MediaTier::View, id, content_rev),
+            full_url: url_for(MediaTier::Full, id, content_rev),
         })
     })?;
 

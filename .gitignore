@@ -20,3 +20,9 @@ web/dist/
 data/
 backups/
 **/.DS_Store
+
+# Apple TV / Xcode
+tvos/LRCGalleryTV/Local.xcconfig
+**/xcuserdata/
+**/*.xcuserstate
+**/DerivedData/

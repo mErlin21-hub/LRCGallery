@@ -1,0 +1,2 @@
+LRCGALLERY_BUNDLE_ID = com.lrcgallery.tv
+#include? "../Local.xcconfig"

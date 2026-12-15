@@ -124,6 +124,7 @@ pub struct PhotoSummary {
     pub family_fav_count: i64,
     pub thumb_url: String,
     pub view_url: String,
+    pub full_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
