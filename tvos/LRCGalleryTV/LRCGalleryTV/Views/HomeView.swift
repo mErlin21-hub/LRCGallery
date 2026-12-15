@@ -5,8 +5,22 @@ struct HomeView: View {
 
     let onBrowsePhotos: () -> Void
 
+    @State private var shuffledHeroPhotos: [PhotoSummary] = []
+    @State private var heroIndex: Int = 0
+
+    private var heroPool: [PhotoSummary] {
+        let base = !model.homeFiveStars.isEmpty
+            ? model.homeFiveStars
+            : (!model.homeFavorites.isEmpty ? model.homeFavorites : model.homeRecent)
+        let landscape = base.filter { $0.aspectRatio >= 1.15 }
+        return landscape.count >= 2 ? landscape : base
+    }
+
     private var heroPhoto: PhotoSummary? {
-        model.homeFiveStars.first ?? model.homeFavorites.first ?? model.homeRecent.first
+        if shuffledHeroPhotos.indices.contains(heroIndex) {
+            return shuffledHeroPhotos[heroIndex]
+        }
+        return heroPool.first
     }
 
     var body: some View {
@@ -49,6 +63,30 @@ struct HomeView: View {
             .navigationDestination(for: FolderItem.self) { folder in
                 EventDetailView(folder: folder)
             }
+            .task(id: heroPool.map(\.id)) {
+                shuffledHeroPhotos = heroPool.shuffled()
+                heroIndex = 0
+            }
+            .task(id: "\(shuffledHeroPhotos.count)-\(model.activeViewer == nil)") {
+                guard model.activeViewer == nil, shuffledHeroPhotos.count > 1 else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(12))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.easeInOut(duration: 1.0)) {
+                        if heroIndex + 1 >= shuffledHeroPhotos.count {
+                            let lastID = shuffledHeroPhotos.last?.id
+                            var reshuffled = heroPool.shuffled()
+                            if reshuffled.first?.id == lastID, let altIdx = reshuffled.indices.dropFirst().randomElement() {
+                                reshuffled.swapAt(0, altIdx)
+                            }
+                            shuffledHeroPhotos = reshuffled
+                            heroIndex = 0
+                        } else {
+                            heroIndex += 1
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -64,6 +102,8 @@ struct HomeView: View {
                         tier: .thumb,
                         contentMode: .fill
                     )
+                    .id(hero.id)
+                    .transition(.opacity)
                 }
             }
             .overlay {
@@ -161,8 +201,8 @@ struct HomeView: View {
     }
 
     private var heroHeadline: String {
-        if let latest = model.folders.first {
-            return latest.name
+        if !model.homeFiveStars.isEmpty || !model.homeFavorites.isEmpty {
+            return "Featured Moments"
         }
         return "Your Lightroom Library"
     }
