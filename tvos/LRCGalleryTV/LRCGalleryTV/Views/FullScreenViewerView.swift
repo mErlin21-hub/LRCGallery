@@ -8,9 +8,12 @@ struct FullScreenViewerView: View {
     let session: ViewerSession
 
     @State private var photos: [PhotoSummary]
+    @State private var originalPhotos: [PhotoSummary]
     @State private var nextCursor: String?
     @State private var currentIndex: Int
     @State private var isSlideshowPlaying: Bool
+    @State private var isShuffled: Bool
+    @State private var isTogglingShuffle: Bool = false
     @State private var showHUD: Bool = false
 
     @State private var displayImage: UIImage?
@@ -28,9 +31,11 @@ struct FullScreenViewerView: View {
     init(session: ViewerSession) {
         self.session = session
         _photos = State(initialValue: session.photos)
+        _originalPhotos = State(initialValue: session.originalPhotos.isEmpty ? session.photos : session.originalPhotos)
         _nextCursor = State(initialValue: session.nextCursor)
         _currentIndex = State(initialValue: session.initialIndex)
         _isSlideshowPlaying = State(initialValue: session.autoStartSlideshow)
+        _isShuffled = State(initialValue: session.isShuffled)
     }
 
     private var currentPhoto: PhotoSummary? {
@@ -284,9 +289,16 @@ struct FullScreenViewerView: View {
 
                     Spacer()
 
-                    Text("\(currentIndex + 1) / \(photos.count)")
-                        .font(.callout.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        if isShuffled {
+                            Image(systemName: "shuffle")
+                                .font(.caption)
+                                .foregroundStyle(Color.studioAmber)
+                        }
+                        Text("\(currentIndex + 1) / \(photos.count)")
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 HStack(spacing: 20) {
@@ -313,6 +325,25 @@ struct FullScreenViewerView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.studioAmber)
+
+                    if isShuffled {
+                        Button {
+                            Task { await toggleShuffle() }
+                        } label: {
+                            Label("Shuffled", systemImage: "shuffle")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.studioAmber)
+                        .disabled(isTogglingShuffle)
+                    } else {
+                        Button {
+                            Task { await toggleShuffle() }
+                        } label: {
+                            Label("Shuffle", systemImage: "shuffle")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(isTogglingShuffle)
+                    }
 
                     Button {
                         cycleTransitionStyle()
@@ -379,7 +410,49 @@ struct FullScreenViewerView: View {
 
     private func toggleSlideshow() {
         isSlideshowPlaying.toggle()
-        flashToast(isSlideshowPlaying ? "Playing 4K Slideshow · \(model.settings.slideshowInterval.label)" : "Slideshow Paused")
+        let suffix = isShuffled ? " · Shuffled" : ""
+        flashToast(isSlideshowPlaying ? "Playing 4K Slideshow · \(model.settings.slideshowInterval.label)\(suffix)" : "Slideshow Paused")
+    }
+
+    private func toggleShuffle() async {
+        guard !isTogglingShuffle else { return }
+        isTogglingShuffle = true
+        defer { isTogglingShuffle = false }
+
+        guard let current = currentPhoto else { return }
+
+        if !isShuffled {
+            var randomRest: [PhotoSummary] = []
+            if let baseURL = model.settings.baseURL, let filter = session.filter,
+               let page = try? await model.api.listPhotos(
+                   baseURL: baseURL,
+                   token: model.settings.deviceToken,
+                   filter: filter,
+                   cursor: nil,
+                   limit: 300,
+                   sort: "random"
+               ) {
+                randomRest = page.items.filter { $0.pickFlag != -1 && $0.id != current.id }
+            }
+            if randomRest.isEmpty {
+                randomRest = photos.filter { $0.id != current.id }.shuffled()
+            }
+            photos = [current] + randomRest
+            currentIndex = 0
+            nextCursor = nil
+            isShuffled = true
+            slideshowCycle += 1
+            flashToast("Shuffle On · \(session.title)")
+        } else {
+            let restored = originalPhotos.isEmpty ? photos : originalPhotos
+            let targetIdx = restored.firstIndex(where: { $0.id == current.id }) ?? 0
+            photos = restored
+            currentIndex = targetIdx
+            nextCursor = session.nextCursor
+            isShuffled = false
+            slideshowCycle += 1
+            flashToast("Shuffle Off")
+        }
     }
 
     private func cycleTransitionStyle() {
@@ -470,8 +543,25 @@ struct FullScreenViewerView: View {
             await ImagePipeline.shared.prefetch(urls: upcoming, tier: .full, token: token)
         }
 
-        // 6. Auto-load next keyset page when nearing end of filtered session
-        if currentIndex >= photos.count - 5, let cursor = nextCursor, let filter = session.filter, !isLoadingMorePages {
+        // 6. Auto-load next keyset page or fresh random batch when nearing end of filtered session
+        if isShuffled {
+            if currentIndex >= photos.count - 5, photos.count >= 50, let filter = session.filter, !isLoadingMorePages {
+                isLoadingMorePages = true
+                defer { isLoadingMorePages = false }
+                if let page = try? await model.api.listPhotos(
+                    baseURL: baseURL,
+                    token: token,
+                    filter: filter,
+                    cursor: nil,
+                    limit: 200,
+                    sort: "random"
+                ), !Task.isCancelled {
+                    let existingIDs = Set(photos.map(\.id))
+                    let more = page.items.filter { $0.pickFlag != -1 && !existingIDs.contains($0.id) }
+                    photos.append(contentsOf: more)
+                }
+            }
+        } else if currentIndex >= photos.count - 5, let cursor = nextCursor, let filter = session.filter, !isLoadingMorePages {
             isLoadingMorePages = true
             defer { isLoadingMorePages = false }
             if let page = try? await model.api.listPhotos(

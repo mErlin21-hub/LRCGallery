@@ -29,6 +29,7 @@ final class AppModel {
     var homeFavorites: [PhotoSummary] = []
     var homeFiveStars: [PhotoSummary] = []
     var isLoadingCatalog: Bool = false
+    var isStartingShuffle: Bool = false
 
     var activeViewer: ViewerSession?
     var favoriteOverrides: [Int: Int] = [:]
@@ -209,6 +210,47 @@ final class AppModel {
         }
     }
 
+    func startShuffledSlideshow(
+        title: String,
+        filter: PhotoFilter,
+        fallbackPhotos: [PhotoSummary] = []
+    ) async {
+        guard !isStartingShuffle else { return }
+        isStartingShuffle = true
+        defer { isStartingShuffle = false }
+
+        let fallbackVisible = fallbackPhotos.filter { $0.pickFlag != -1 }
+        var shuffled: [PhotoSummary] = []
+
+        if let baseURL = settings.baseURL,
+           let page = try? await api.listPhotos(
+               baseURL: baseURL,
+               token: settings.deviceToken,
+               filter: filter,
+               cursor: nil,
+               limit: 300,
+               sort: "random"
+           ) {
+            shuffled = page.items.filter { $0.pickFlag != -1 }
+        }
+
+        if shuffled.isEmpty {
+            shuffled = fallbackVisible.shuffled()
+        }
+        guard !shuffled.isEmpty else { return }
+
+        activeViewer = ViewerSession(
+            title: title,
+            photos: shuffled,
+            originalPhotos: fallbackVisible,
+            initialIndex: 0,
+            autoStartSlideshow: true,
+            isShuffled: true,
+            filter: filter,
+            nextCursor: nil
+        )
+    }
+
     func openViewer(
         title: String,
         photos: [PhotoSummary],
@@ -220,8 +262,18 @@ final class AppModel {
         let visible = photos.filter { $0.pickFlag != -1 }
         guard !visible.isEmpty else { return }
 
+        if autoStartSlideshow && settings.slideshowOrder == .shuffle {
+            if let filter {
+                Task {
+                    await startShuffledSlideshow(title: title, filter: filter, fallbackPhotos: visible)
+                }
+                return
+            }
+        }
+
         var ordered = visible
         var targetIndex = max(0, min(startIndex, visible.count - 1))
+        var shuffledNow = false
 
         if autoStartSlideshow {
             switch settings.slideshowOrder {
@@ -233,14 +285,17 @@ final class AppModel {
             case .shuffle:
                 ordered = visible.shuffled()
                 targetIndex = 0
+                shuffledNow = true
             }
         }
 
         activeViewer = ViewerSession(
             title: title,
             photos: ordered,
+            originalPhotos: visible,
             initialIndex: targetIndex,
             autoStartSlideshow: autoStartSlideshow,
+            isShuffled: shuffledNow,
             filter: autoStartSlideshow && settings.slideshowOrder != .newestFirst ? nil : filter,
             nextCursor: autoStartSlideshow && settings.slideshowOrder != .newestFirst ? nil : nextCursor
         )

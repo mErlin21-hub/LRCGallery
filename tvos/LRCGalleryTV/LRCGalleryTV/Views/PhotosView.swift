@@ -100,6 +100,20 @@ struct PaginatedPhotoGridView: View {
                     Spacer()
 
                     Button {
+                        Task {
+                            await model.startShuffledSlideshow(
+                                title: title,
+                                filter: filter,
+                                fallbackPhotos: photos
+                            )
+                        }
+                    } label: {
+                        Label("Shuffle", systemImage: "shuffle")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(photos.isEmpty || model.isStartingShuffle)
+
+                    Button {
                         model.openViewer(
                             title: title,
                             photos: photos,

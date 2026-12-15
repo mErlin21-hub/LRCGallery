@@ -214,11 +214,23 @@ pub fn list_photos(
     filters: &PhotoFilterParams,
 ) -> Result<PhotoPageResponse, AppError> {
     let limit = filters.limit.unwrap_or(100).clamp(1, 500);
-    let mut sql_filter = build_filter_sql(filters, true)?;
+    let is_random = matches!(filters.sort.as_deref(), Some("random" | "shuffle"));
+    let mut sql_filter = build_filter_sql(filters, !is_random)?;
+    if is_random && filters.pick_flag.is_none() {
+        sql_filter.where_clause.push_str(" AND p.pick_flag != -1");
+    }
+
+    let query_limit = if is_random { limit } else { limit + 1 };
     sql_filter
         .params
-        .push(SqlValue::Integer((limit + 1) as i64));
+        .push(SqlValue::Integer(query_limit as i64));
     let limit_idx = sql_filter.params.len();
+
+    let order_clause = if is_random {
+        "RANDOM()"
+    } else {
+        "p.captured_at DESC, p.id DESC"
+    };
 
     let sql = format!(
         "SELECT p.id, p.lrc_uuid, p.content_rev, p.meta_rev, p.captured_at,
@@ -226,9 +238,9 @@ pub fn list_photos(
                 p.rating, p.pick_flag, p.color_label, p.family_fav_count
          FROM photos p
          WHERE {}
-         ORDER BY p.captured_at DESC, p.id DESC
+         ORDER BY {}
          LIMIT ?{limit_idx}",
-        sql_filter.where_clause
+        sql_filter.where_clause, order_clause
     );
 
     let mut stmt = conn.prepare(&sql)?;
@@ -261,7 +273,7 @@ pub fn list_photos(
         items.push(row?);
     }
 
-    let next_cursor = if items.len() > limit {
+    let next_cursor = if !is_random && items.len() > limit {
         items.truncate(limit);
         items.last().map(|p| format!("{}:{}", p.captured_at, p.id))
     } else {

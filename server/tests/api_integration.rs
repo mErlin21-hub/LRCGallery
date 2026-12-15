@@ -1069,6 +1069,23 @@ async fn webdav_readonly_browsing_and_auth() {
     assert!(recent_xml.contains(&kept_href_suffix));
     assert!(!recent_xml.contains(&rej_href_suffix));
 
+    // 4b. Random sort returns matching non-rejected photos with next_cursor = None
+    let rand_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/photos?sort=random&limit=10")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rand_resp.status(), StatusCode::OK);
+    let rand_page: PhotoPageResponse = read_json(rand_resp).await;
+    assert!(rand_page.next_cursor.is_none());
+    assert!(rand_page.items.iter().any(|p| p.id == kept.id));
+    assert!(!rand_page.items.iter().any(|p| p.id == rejected.id));
+
     // Extract exact href for kept file
     let start_pos = recent_xml.find("/webdav/Recent/2").unwrap();
     let end_pos = recent_xml[start_pos..].find("</d:href>").unwrap() + start_pos;

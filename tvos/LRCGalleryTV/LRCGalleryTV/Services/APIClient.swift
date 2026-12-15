@@ -133,9 +133,13 @@ actor APIClient {
         token: String?,
         filter: PhotoFilter = PhotoFilter(),
         cursor: String? = nil,
-        limit: Int = 100
+        limit: Int = 100,
+        sort: String? = nil
     ) async throws -> PhotoPageResponse {
         var items = [URLQueryItem(name: "limit", value: "\(limit)")]
+        if let sort, !sort.isEmpty {
+            items.append(URLQueryItem(name: "sort", value: sort))
+        }
         if let cursor, !cursor.isEmpty {
             items.append(URLQueryItem(name: "cursor", value: cursor))
         }

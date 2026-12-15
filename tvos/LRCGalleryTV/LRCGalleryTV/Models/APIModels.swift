@@ -297,8 +297,10 @@ struct ViewerSession: Identifiable, Sendable {
     let id = UUID()
     let title: String
     let photos: [PhotoSummary]
+    let originalPhotos: [PhotoSummary]
     let initialIndex: Int
     let autoStartSlideshow: Bool
+    let isShuffled: Bool
     let filter: PhotoFilter?
     let nextCursor: String?
 }

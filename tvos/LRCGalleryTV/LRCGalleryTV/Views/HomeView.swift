@@ -129,6 +129,20 @@ struct HomeView: View {
                         .disabled(model.homeRecent.isEmpty)
 
                         Button {
+                            Task {
+                                await model.startShuffledSlideshow(
+                                    title: "Shuffle All",
+                                    filter: PhotoFilter(),
+                                    fallbackPhotos: model.homeRecent
+                                )
+                            }
+                        } label: {
+                            Label("Shuffle All", systemImage: "shuffle")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(model.homeRecent.isEmpty || model.isStartingShuffle)
+
+                        Button {
                             onBrowsePhotos()
                         } label: {
                             Label("Browse Catalog", systemImage: "square.grid.3x3.fill")
@@ -181,6 +195,21 @@ struct HomeView: View {
                     .foregroundStyle(.white)
 
                 Spacer()
+
+                Button {
+                    Task {
+                        await model.startShuffledSlideshow(
+                            title: title,
+                            filter: filter,
+                            fallbackPhotos: photos
+                        )
+                    }
+                } label: {
+                    Label("Shuffle", systemImage: "shuffle")
+                        .font(.callout.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .disabled(photos.isEmpty || model.isStartingShuffle)
 
                 Button {
                     model.openViewer(

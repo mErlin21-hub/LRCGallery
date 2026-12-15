@@ -250,6 +250,7 @@ pub struct PhotoFilterParams {
     pub iso_min: Option<i32>,
     pub iso_max: Option<i32>,
     pub q: Option<String>,
+    pub sort: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
