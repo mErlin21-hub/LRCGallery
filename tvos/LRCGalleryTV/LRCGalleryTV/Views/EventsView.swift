@@ -15,15 +15,16 @@ struct EventsView: View {
     }
 
     private let columns = [
-        GridItem(.flexible(), spacing: 36),
-        GridItem(.flexible(), spacing: 36),
-        GridItem(.flexible(), spacing: 36),
+        GridItem(.flexible(), spacing: 24),
+        GridItem(.flexible(), spacing: 24),
+        GridItem(.flexible(), spacing: 24),
+        GridItem(.flexible(), spacing: 24),
     ]
 
     var body: some View {
         NavigationStack {
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 34) {
+                VStack(alignment: .leading, spacing: 24) {
                     HStack {
                         Text("Events")
                             .font(.largeTitle.weight(.bold))
@@ -33,8 +34,8 @@ struct EventsView: View {
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 80)
-                    .padding(.top, 28)
+                    .padding(.horizontal, 48)
+                    .padding(.top, 18)
 
                     if !years.isEmpty {
                         ScrollView(.horizontal) {
@@ -44,8 +45,8 @@ struct EventsView: View {
                                     yearPill(label: String(yr), year: yr)
                                 }
                             }
-                            .padding(.horizontal, 80)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 48)
+                            .padding(.vertical, 8)
                         }
                         .focusSection()
                     }
@@ -58,7 +59,7 @@ struct EventsView: View {
                         )
                         .padding(.top, 80)
                     } else {
-                        LazyVGrid(columns: columns, spacing: 40) {
+                        LazyVGrid(columns: columns, spacing: 28) {
                             ForEach(filteredFolders) { folder in
                                 NavigationLink(value: folder) {
                                     EventCardSurface(folder: folder)
@@ -66,8 +67,8 @@ struct EventsView: View {
                                 .buttonStyle(.card)
                             }
                         }
-                        .padding(.horizontal, 80)
-                        .padding(.bottom, 70)
+                        .padding(.horizontal, 48)
+                        .padding(.bottom, 56)
                     }
                 }
             }

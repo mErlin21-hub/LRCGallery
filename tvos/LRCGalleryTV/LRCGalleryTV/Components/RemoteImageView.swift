@@ -24,30 +24,31 @@ struct RemoteImageView: View {
     }
 
     var body: some View {
-        ZStack {
-            Color(hex: placeholderHex)
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: contentMode)
-                    .transition(.opacity.animation(.easeOut(duration: 0.2)))
+        Color(hex: placeholderHex)
+            .overlay {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: contentMode)
+                        .transition(.opacity.animation(.easeOut(duration: 0.2)))
+                }
             }
-        }
-        .task(id: path) {
-            image = nil
-            guard let path, let url = model.mediaURL(for: path) else { return }
-            if let cached = await ImagePipeline.shared.cachedImage(for: url, tier: tier) {
-                image = cached
-                return
+            .clipped()
+            .task(id: path) {
+                image = nil
+                guard let path, let url = model.mediaURL(for: path) else { return }
+                if let cached = await ImagePipeline.shared.cachedImage(for: url, tier: tier) {
+                    image = cached
+                    return
+                }
+                let loaded = await ImagePipeline.shared.load(
+                    url: url,
+                    tier: tier,
+                    token: model.settings.deviceToken
+                )
+                if !Task.isCancelled {
+                    image = loaded
+                }
             }
-            let loaded = await ImagePipeline.shared.load(
-                url: url,
-                tier: tier,
-                token: model.settings.deviceToken
-            )
-            if !Task.isCancelled {
-                image = loaded
-            }
-        }
     }
 }

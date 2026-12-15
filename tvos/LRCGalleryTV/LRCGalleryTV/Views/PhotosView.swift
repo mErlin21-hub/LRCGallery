@@ -39,9 +39,9 @@ struct PhotosView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 80)
-                    .padding(.top, 24)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 48)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
                 }
                 .focusSection()
 
@@ -70,16 +70,17 @@ struct PaginatedPhotoGridView: View {
     @State private var errorMessage: String? = nil
 
     private let columns = [
-        GridItem(.flexible(), spacing: 26),
-        GridItem(.flexible(), spacing: 26),
-        GridItem(.flexible(), spacing: 26),
-        GridItem(.flexible(), spacing: 26),
-        GridItem(.flexible(), spacing: 26),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
+        GridItem(.flexible(), spacing: 18),
     ]
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .center, spacing: 24) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(title)
@@ -114,8 +115,8 @@ struct PaginatedPhotoGridView: View {
                     .tint(.studioAmber)
                     .disabled(photos.isEmpty)
                 }
-                .padding(.horizontal, 80)
-                .padding(.top, 24)
+                .padding(.horizontal, 48)
+                .padding(.top, 14)
                 .focusSection()
 
                 if isLoading && photos.isEmpty {
@@ -137,7 +138,7 @@ struct PaginatedPhotoGridView: View {
                     )
                     .padding(.top, 70)
                 } else {
-                    LazyVGrid(columns: columns, spacing: 28) {
+                    LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                             PhotoCardView(photo: photo) {
                                 model.openViewer(
@@ -156,7 +157,7 @@ struct PaginatedPhotoGridView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 80)
+                    .padding(.horizontal, 48)
 
                     if isLoadingMore {
                         ProgressView()

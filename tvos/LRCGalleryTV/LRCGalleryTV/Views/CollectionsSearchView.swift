@@ -6,10 +6,10 @@ struct CollectionsSearchView: View {
     @State private var debouncedQuery: String = ""
 
     private let columns = [
-        GridItem(.flexible(), spacing: 30),
-        GridItem(.flexible(), spacing: 30),
-        GridItem(.flexible(), spacing: 30),
-        GridItem(.flexible(), spacing: 30),
+        GridItem(.flexible(), spacing: 24),
+        GridItem(.flexible(), spacing: 24),
+        GridItem(.flexible(), spacing: 24),
+        GridItem(.flexible(), spacing: 24),
     ]
 
     var body: some View {
@@ -27,8 +27,8 @@ struct CollectionsSearchView: View {
                             Text("Collections")
                                 .font(.largeTitle.weight(.bold))
                                 .foregroundStyle(.white)
-                                .padding(.horizontal, 80)
-                                .padding(.top, 24)
+                                .padding(.horizontal, 48)
+                                .padding(.top, 18)
 
                             if model.collections.isEmpty {
                                 ContentUnavailableView(
@@ -38,7 +38,7 @@ struct CollectionsSearchView: View {
                                 )
                                 .padding(.top, 60)
                             } else {
-                                LazyVGrid(columns: columns, spacing: 28) {
+                                LazyVGrid(columns: columns, spacing: 24) {
                                     ForEach(model.collections) { item in
                                         NavigationLink(value: item) {
                                             VStack(alignment: .leading, spacing: 12) {
@@ -67,8 +67,8 @@ struct CollectionsSearchView: View {
                                         .buttonStyle(.card)
                                     }
                                 }
-                                .padding(.horizontal, 80)
-                                .padding(.bottom, 70)
+                                .padding(.horizontal, 48)
+                                .padding(.bottom, 56)
                             }
                         }
                     }
