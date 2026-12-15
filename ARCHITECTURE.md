@@ -2,12 +2,13 @@
 
 ## 1. Executive Summary & Scope
 
-**LRCGallery** is a lean, high-performance, self-hosted Lightroom Classic companion platform built for **200,000+ photos** running on a **Synology DS918+** (Intel Celeron J3455, 8 GB RAM, DSM Container Manager). It delivers an effortless, fast browsing, filtering, presentation, export, and bi-directional rating experience for family members and the photographer across mobile phones, iPads, Macs, and PCs—with an API-first contract ready for future native **Apple TV (tvOS)** and **Android TV** apps.
+**LRCGallery** is a lean, high-performance, self-hosted Lightroom Classic companion platform built for **200,000+ photos** running on a **Synology DS918+** (Intel Celeron J3455, 8 GB RAM, DSM Container Manager). It delivers an effortless, fast browsing, filtering, presentation, export, and bi-directional rating experience across mobile phones, iPads, Macs, PCs, and **Apple TV 4K (`tvOS`)**—with an OpenAPI 3.1 contract ready for future native **Android TV** clients as well.
 
 ### Core Components
-1. **Core Server & API (`server/`):** Single-binary **Rust** service (`axum` + `rusqlite` WAL/FTS5 + SIMD image pipeline + `utoipa` OpenAPI 3.1 + SSE + streaming ZIP + static asset server). Runs as a **single container** on the DS918+ at **~25–50 MB idle RAM**.
+1. **Core Server & API (`server/`):** Single-binary **Rust** service (`axum` + `rusqlite` WAL/FTS5 + SIMD image pipeline + `utoipa` OpenAPI 3.1 + SSE + streaming ZIP + read-only WebDAV `/webdav/` + static asset server). Runs as a **single container** on the DS918+ at **~25–50 MB idle RAM**.
 2. **Lightroom Classic Plugin (`plugin/LRCGallery.lrdevplugin/`):** Native **Lua** Publish Service plugin with Lightroom-selectable export resolution, two-channel sync (pixel uploads vs. fast metadata-only batches), newest-first chunked backfill, and bi-directional rating/favorite pulling.
 3. **Responsive Web PWA (`web/`):** **React 19 + TypeScript + Vite + Tailwind CSS v4** installable PWA, compiled to static assets and served directly by the Rust container (zero Node.js SSR runtime footprint).
+4. **Native Apple TV App (`tvos/LRCGalleryTV/`):** Native **SwiftUI (`tvOS 18.0+`)** 4K client featuring Hero & horizontal shelves, Events, Photos grid, Collections & Siri Voice Search, progressive `3840px` JPEG slideshow (Crossfade / Ken Burns), filter-wide Shuffle (`?sort=random`), and safe Favorite-only curation.
 
 ### Architectural Guarantees & Current Scope
 * **Single Source of Truth:** Adobe Lightroom Classic on the Windows PC remains the authoritative Develop editor and master catalog. The NAS holds fast web/TV renditions, indexed metadata, and a transactional curation outbox (`sync_outbox`).
@@ -36,14 +37,14 @@ flowchart LR
         API --> MEDIA
     end
 
-    subgraph CLIENTS["Client Applications (Shared /api/v1 Contract)"]
+    subgraph CLIENTS["Client Applications (Shared /api/v1 & /webdav/ Contracts)"]
         WEB["Component 3: Responsive Web PWA\n(iPhone, iPad, Mac, PC)"]
-        TV["Future Native TV Clients\n(Apple TV Swift / Android TV Kotlin)"]
+        TV["Component 4: Native Apple TV App\n(SwiftUI tvOS 4K) & WebDAV / Finder"]
     end
 
     PLG -- "HTTPS + Sync Bearer Token" --> API
     WEB <--> API
-    TV -. "Future OpenAPI + PIN Pair" .-> API
+    TV <-- "4K REST / WebDAV + PIN Pair" --> API
 ```
 
 ---
@@ -277,9 +278,9 @@ CREATE INDEX idx_outbox_pending     ON sync_outbox(acked_at, seq_id) WHERE acked
 * `GET /api/v1/sync/outbox?after_seq=N&limit=500` — Fetches unacknowledged Web/iPad/TV curation changes.
 * `POST /api/v1/sync/outbox/ack` — Marks `{seq_ids: [...]}` applied by LrC.
 
-#### B. Client Browsing, Filtering, Curation & Export Endpoints (Web PWA & Future TV)
+#### B. Client Browsing, Filtering, Curation, WebDAV & Export Endpoints (Web PWA & Apple TV)
 * `GET /api/v1/timeline/buckets` — Returns `[{ym: 202608, count: 412}, ...]` matching active filters (~15 KB across 20 years) for the instant Timeline Scrubber.
-* `GET /api/v1/photos` — Keyset-paginated grid (`cursor`, `limit`, `min_rating`, `max_rating`, `pick_flag`, `color_label`, `fav_only`, `year`, `ym`, `folder_id`, `collection_id`, `camera_id`, `lens_id`, `keyword_id`, `focal_min`, `focal_max`, `iso_min`, `iso_max`, `q`, `sort`). Returns compact DTOs (`id`, `aspect_ratio`, `thumbhash`, `dominant_hex`, `rating`, `pick_flag`, `color_label`, `is_fav`, `family_fav_count`, `captured_at`, `thumb_url`, `view_url`).
+* `GET /api/v1/photos` — Keyset-paginated grid (`cursor`, `limit`, `min_rating`, `max_rating`, `pick_flag`, `color_label`, `fav_only`, `year`, `ym`, `folder_id`, `collection_id`, `camera_id`, `lens_id`, `keyword_id`, `focal_min`, `focal_max`, `iso_min`, `iso_max`, `q`, `sort`). Supports `sort=random` for filter-wide random slideshow sampling (excluding Lightroom Rejected photos) alongside normal `captured_at DESC` keyset paging. Returns compact DTOs (`id`, `aspect_ratio`, `thumbhash`, `dominant_hex`, `rating`, `pick_flag`, `color_label`, `family_fav_count`, `captured_at`, `thumb_url`, `view_url`, `full_url`).
 * `GET /api/v1/photos/{id}` — Full attributes payload (EXIF, camera/lens, folder, collections, hierarchical keywords, `full_url`, `full_long_edge`, file size, family favorite names).
 * `GET /api/v1/facets` — Dynamic counts for Years, Folders, Collections, Cameras, Lenses, Ratings, Color Labels, and Top Keywords (in-memory LRU cached per filter signature, invalidated on write).
 * `GET /api/v1/folders` & `GET /api/v1/collections` — Folder/Event and Collection trees with cover photo IDs & ThumbHashes.
@@ -289,8 +290,9 @@ CREATE INDEX idx_outbox_pending     ON sync_outbox(acked_at, seq_id) WHERE acked
 * `GET /api/v1/photos/{id}/download?size=full|view&strip_gps=false` — Single download with friendly filename (`YYYY-MM-DD_filename.jpg` / `.webp`).
 * `POST /api/v1/exports/zip` — Streams ZIP archive for `{photo_ids: [...]}` or `{folder_id}` at `size=view|full` with zero temp disk usage.
 * `GET /api/v1/events` — SSE stream emitting `photo_upserted`, `photo_deleted`, `curation_updated`, `sync_status`.
+* `OPTIONS / PROPFIND / GET / HEAD /webdav/` *(plus root `OPTIONS /` and `PROPFIND /` discovery probes)* — Read-only RFC 4918 WebDAV Class 1 endpoint organizing non-deleted, non-rejected full-resolution JPEGs into virtual folders (`Events/<Year>/<Event>/`, `Favorites/`, `5 Stars/`, `4+ Stars/`, `Recent/`) with HTTP Basic Auth when user accounts exist.
 * `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` — Session cookie / JWT auth.
-* `POST /api/v1/auth/device/code` & `POST /api/v1/auth/device/approve` — 6-digit PIN / QR pairing for future Apple TV & Android TV clients.
+* `POST /api/v1/auth/device/code`, `POST /api/v1/auth/device/poll`, & `POST /api/v1/auth/device/approve` — 6-digit PIN pairing for native Apple TV (`tvOS`) and future Android TV clients.
 * `GET /api/v1/openapi.json` — Compile-time OpenAPI 3.1 schema.
 
 ---
