@@ -581,7 +581,8 @@ struct FullScreenViewerView: View {
                 token: token,
                 filter: filter,
                 cursor: cursor,
-                limit: 100
+                limit: 100,
+                sort: model.settings.photoSort.rawValue
             ), !Task.isCancelled {
                 let existingIDs = Set(photos.map(\.id))
                 let more = page.items.filter { $0.pickFlag != -1 && !existingIDs.contains($0.id) }

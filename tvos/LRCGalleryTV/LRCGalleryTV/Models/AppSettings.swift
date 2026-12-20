@@ -6,6 +6,7 @@ final class AppSettings {
     private enum Keys {
         static let serverURL = "lrcgallery.tv.serverURL"
         static let deviceToken = "lrcgallery.tv.deviceToken"
+        static let photoSort = "lrcgallery.tv.photoSort"
         static let slideshowInterval = "lrcgallery.tv.slideshowInterval"
         static let slideshowTransition = "lrcgallery.tv.slideshowTransition"
         static let slideshowOrder = "lrcgallery.tv.slideshowOrder"
@@ -20,6 +21,10 @@ final class AppSettings {
 
     var deviceToken: String? {
         didSet { defaults.set(deviceToken, forKey: Keys.deviceToken) }
+    }
+
+    var photoSort: PhotoSortOrder {
+        didSet { defaults.set(photoSort.rawValue, forKey: Keys.photoSort) }
     }
 
     var slideshowInterval: SlideshowInterval {
@@ -42,6 +47,9 @@ final class AppSettings {
         self.defaults = defaults
         self.serverURLString = defaults.string(forKey: Keys.serverURL) ?? ""
         self.deviceToken = defaults.string(forKey: Keys.deviceToken)
+
+        let rawSort = defaults.string(forKey: Keys.photoSort) ?? ""
+        self.photoSort = PhotoSortOrder(rawValue: rawSort) ?? .dateDesc
 
         let rawInterval = defaults.integer(forKey: Keys.slideshowInterval)
         self.slideshowInterval = SlideshowInterval(rawValue: rawInterval) ?? .eight

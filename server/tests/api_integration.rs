@@ -1086,6 +1086,106 @@ async fn webdav_readonly_browsing_and_auth() {
     assert!(rand_page.items.iter().any(|p| p.id == kept.id));
     assert!(!rand_page.items.iter().any(|p| p.id == rejected.id));
 
+    // 4c. Selectable sort orders (date_desc default, date_asc, updated_desc, rating_desc) + keyset cursor paging
+    let mut meta_old = sample_metadata("dav-old");
+    meta_old.captured_at = meta_keep.captured_at - 86_400_000 * 10;
+    meta_old.rating = 2;
+    meta_old.pick_flag = 0;
+    let body_old = build_multipart_body(boundary, &serde_json::to_string(&meta_old).unwrap(), &jpeg_keep);
+    let r_old = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/v1/ingest/photos/dav-old")
+                .header(header::AUTHORIZATION, sync_auth)
+                .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
+                .body(Body::from(body_old))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r_old.status(), StatusCode::OK);
+    let older: IngestPhotoResponse = read_json(r_old).await;
+
+    let date_desc: PhotoPageResponse = read_json(
+        app.clone()
+            .oneshot(Request::builder().uri("/api/v1/photos?sort=date_desc").body(Body::empty()).unwrap())
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(date_desc.items.last().unwrap().id, older.id);
+
+    let date_asc_p1: PhotoPageResponse = read_json(
+        app.clone()
+            .oneshot(Request::builder().uri("/api/v1/photos?sort=date_asc&limit=1").body(Body::empty()).unwrap())
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(date_asc_p1.items[0].id, older.id);
+    let cur = date_asc_p1.next_cursor.expect("date_asc should have next_cursor");
+    let date_asc_p2: PhotoPageResponse = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/v1/photos?sort=date_asc&limit=1&cursor={cur}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_ne!(date_asc_p2.items[0].id, older.id);
+
+    let updated_desc: PhotoPageResponse = read_json(
+        app.clone()
+            .oneshot(Request::builder().uri("/api/v1/photos?sort=updated_desc").body(Body::empty()).unwrap())
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(updated_desc.items[0].id, older.id);
+
+    let rating_p1: PhotoPageResponse = read_json(
+        app.clone()
+            .oneshot(Request::builder().uri("/api/v1/photos?sort=rating_desc&limit=1").body(Body::empty()).unwrap())
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(rating_p1.items[0].id, kept.id);
+    let rcur = rating_p1.next_cursor.expect("rating_desc should have next_cursor");
+    let rating_p2: PhotoPageResponse = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/v1/photos?sort=rating_desc&limit=1&cursor={rcur}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(rating_p2.items[0].id, rejected.id);
+    let rcur2 = rating_p2.next_cursor.expect("rating_desc p2 should have next_cursor");
+    let rating_p3: PhotoPageResponse = read_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/v1/photos?sort=rating_desc&limit=1&cursor={rcur2}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(rating_p3.items[0].id, older.id);
+
     // Extract exact href for kept file
     let start_pos = recent_xml.find("/webdav/Recent/2").unwrap();
     let end_pos = recent_xml[start_pos..].find("</d:href>").unwrap() + start_pos;

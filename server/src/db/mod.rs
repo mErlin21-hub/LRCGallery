@@ -15,6 +15,7 @@ pub type ReadPool = Pool<SqliteConnectionManager>;
 
 const MIGRATION_0001: &str = include_str!("../../migrations/0001_initial_schema.sql");
 const MIGRATION_0002: &str = include_str!("../../migrations/0002_phase3_auth_settings.sql");
+const MIGRATION_0003: &str = include_str!("../../migrations/0003_sort_indexes.sql");
 
 pub fn apply_pragmas(conn: &Connection) -> Result<(), rusqlite::Error> {
     conn.execute_batch(
@@ -43,6 +44,7 @@ pub fn init_database(db_path: &Path) -> Result<ReadPool, AppError> {
     apply_pragmas(&setup_conn)?;
     setup_conn.execute_batch(MIGRATION_0001)?;
     setup_conn.execute_batch(MIGRATION_0002)?;
+    setup_conn.execute_batch(MIGRATION_0003)?;
     drop(setup_conn);
 
     // Build read pool with SQLite pragmas initialized per connection.

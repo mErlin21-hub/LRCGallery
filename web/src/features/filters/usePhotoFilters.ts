@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { PhotoFilters } from '../../api/types';
+import type { PhotoFilters, PhotoSort } from '../../api/types';
 
 export type ViewMode = 'timeline' | 'events';
+
+function parseSort(raw: string | null): PhotoSort | undefined {
+  if (raw === 'date_asc' || raw === 'updated_desc' || raw === 'rating_desc') {
+    return raw;
+  }
+  return undefined;
+}
 
 function parseNum(raw: string | null): number | undefined {
   if (!raw) return undefined;
@@ -31,6 +38,7 @@ function readFiltersFromLocation(): { filters: PhotoFilters; viewMode: ViewMode 
     focal_max: parseNum(sp.get('focal_max')),
     iso_min: parseNum(sp.get('iso_min')),
     iso_max: parseNum(sp.get('iso_max')),
+    sort: parseSort(sp.get('sort')),
   };
 
   return { filters, viewMode };
@@ -110,8 +118,8 @@ export function usePhotoFilters() {
   }, [viewMode]);
 
   const activeFilterCount = useMemo(() => {
-    return Object.values(filters).filter(
-      (v) => v !== undefined && v !== null && v !== '' && v !== false
+    return Object.entries(filters).filter(
+      ([k, v]) => k !== 'sort' && v !== undefined && v !== null && v !== '' && v !== false
     ).length;
   }, [filters]);
 

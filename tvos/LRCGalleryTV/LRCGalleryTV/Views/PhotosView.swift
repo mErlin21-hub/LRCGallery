@@ -100,6 +100,16 @@ struct PaginatedPhotoGridView: View {
                     Spacer()
 
                     Button {
+                        let all = PhotoSortOrder.allCases
+                        if let idx = all.firstIndex(of: model.settings.photoSort) {
+                            model.settings.photoSort = all[(idx + 1) % all.count]
+                        }
+                    } label: {
+                        Label(model.settings.photoSort.shortLabel, systemImage: "arrow.up.arrow.down")
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button {
                         Task {
                             await model.startShuffledSlideshow(
                                 title: title,
@@ -183,7 +193,7 @@ struct PaginatedPhotoGridView: View {
             .padding(.bottom, 70)
         }
         .background(Color.studioBg.ignoresSafeArea())
-        .task(id: filter) {
+        .task(id: "\(filter)-\(model.settings.photoSort.rawValue)") {
             await loadInitial()
         }
     }
@@ -202,7 +212,8 @@ struct PaginatedPhotoGridView: View {
                 token: model.settings.deviceToken,
                 filter: filter,
                 cursor: nil,
-                limit: 100
+                limit: 100,
+                sort: model.settings.photoSort.rawValue
             )
             if !Task.isCancelled {
                 photos = page.items.filter { $0.pickFlag != -1 }
@@ -228,7 +239,8 @@ struct PaginatedPhotoGridView: View {
                 token: model.settings.deviceToken,
                 filter: filter,
                 cursor: cursor,
-                limit: 100
+                limit: 100,
+                sort: model.settings.photoSort.rawValue
             )
             let visible = page.items.filter { $0.pickFlag != -1 }
             let existingIDs = Set(photos.map(\.id))

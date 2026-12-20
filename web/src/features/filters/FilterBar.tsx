@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowUpDown,
   FolderKanban,
   Heart,
   LayoutGrid,
@@ -10,7 +11,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import type { FacetsResponse, PhotoFilters } from '../../api/types';
+import type { FacetsResponse, PhotoFilters, PhotoSort } from '../../api/types';
 import { formatYm } from '../../lib/format';
 import type { ViewMode } from './usePhotoFilters';
 
@@ -255,6 +256,35 @@ export function FilterBar({
             </span>
           )}
         </button>
+
+        {/* Desktop Sort Selector */}
+        {viewMode === 'timeline' && (
+          <label className="hidden items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-700 sm:flex">
+            <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            <select
+              aria-label="Sort photos"
+              value={filters.sort ?? 'date_desc'}
+              onChange={(e) => {
+                const v = e.target.value as PhotoSort;
+                onSetFilter('sort', v === 'date_desc' ? undefined : v);
+              }}
+              className="bg-transparent text-xs font-medium text-zinc-200 focus:outline-none"
+            >
+              <option value="date_desc" className="bg-zinc-900 text-zinc-100">
+                Date Taken (Newest)
+              </option>
+              <option value="date_asc" className="bg-zinc-900 text-zinc-100">
+                Date Taken (Oldest)
+              </option>
+              <option value="updated_desc" className="bg-zinc-900 text-zinc-100">
+                Recently Updated
+              </option>
+              <option value="rating_desc" className="bg-zinc-900 text-zinc-100">
+                Highest Rated
+              </option>
+            </select>
+          </label>
+        )}
 
         <div className="flex items-center gap-2 sm:ml-auto">
           {/* Slideshow Present Button */}

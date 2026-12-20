@@ -21,6 +21,7 @@ export interface PhotoSummary {
   family_fav_count: number;
   thumb_url: string;
   view_url: string;
+  full_url?: string;
 }
 
 export interface PhotoPageResponse {
@@ -117,6 +118,8 @@ export interface CollectionItem {
   photo_count: number;
 }
 
+export type PhotoSort = 'date_desc' | 'date_asc' | 'updated_desc' | 'rating_desc';
+
 export interface PhotoFilters {
   q?: string;
   year?: number;
@@ -135,6 +138,7 @@ export interface PhotoFilters {
   focal_max?: number;
   iso_min?: number;
   iso_max?: number;
+  sort?: PhotoSort;
 }
 
 export interface CurationUpdateRequest {

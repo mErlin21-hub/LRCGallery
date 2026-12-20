@@ -209,15 +209,128 @@ pub fn count_total_photos(conn: &Connection) -> Result<i64, AppError> {
     Ok(count)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PhotoSort {
+    DateDesc,
+    DateAsc,
+    UpdatedDesc,
+    RatingDesc,
+    Random,
+}
+
+impl PhotoSort {
+    fn parse(raw: Option<&str>) -> Self {
+        match raw.map(str::trim) {
+            None | Some("") | Some("date_desc") | Some("captured_desc") => Self::DateDesc,
+            Some("date_asc") | Some("captured_asc") => Self::DateAsc,
+            Some("updated_desc") | Some("recent_update") => Self::UpdatedDesc,
+            Some("rating_desc") => Self::RatingDesc,
+            Some("random") | Some("shuffle") => Self::Random,
+            _ => Self::DateDesc,
+        }
+    }
+}
+
 pub fn list_photos(
     conn: &Connection,
     filters: &PhotoFilterParams,
 ) -> Result<PhotoPageResponse, AppError> {
     let limit = filters.limit.unwrap_or(100).clamp(1, 500);
-    let is_random = matches!(filters.sort.as_deref(), Some("random" | "shuffle"));
-    let mut sql_filter = build_filter_sql(filters, !is_random)?;
+    let sort = PhotoSort::parse(filters.sort.as_deref());
+    let is_random = sort == PhotoSort::Random;
+    let mut sql_filter = build_filter_sql(filters, false)?;
     if is_random && filters.pick_flag.is_none() {
         sql_filter.where_clause.push_str(" AND p.pick_flag != -1");
+    }
+
+    if let Some(ref cursor) = filters.cursor {
+        match sort {
+            PhotoSort::DateDesc => {
+                let (ts_str, id_str) = cursor
+                    .split_once(':')
+                    .ok_or_else(|| AppError::BadRequest("invalid cursor format".into()))?;
+                let ts: i64 = ts_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor timestamp".into()))?;
+                let id: i64 = id_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor id".into()))?;
+                sql_filter.params.push(SqlValue::Integer(ts));
+                let p1 = sql_filter.params.len();
+                sql_filter.params.push(SqlValue::Integer(id));
+                let p2 = sql_filter.params.len();
+                sql_filter.where_clause.push_str(&format!(
+                    " AND (p.captured_at < ?{p1} OR (p.captured_at = ?{p1} AND p.id < ?{p2}))"
+                ));
+            }
+            PhotoSort::DateAsc => {
+                let (ts_str, id_str) = cursor
+                    .split_once(':')
+                    .ok_or_else(|| AppError::BadRequest("invalid cursor format".into()))?;
+                let ts: i64 = ts_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor timestamp".into()))?;
+                let id: i64 = id_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor id".into()))?;
+                sql_filter.params.push(SqlValue::Integer(ts));
+                let p1 = sql_filter.params.len();
+                sql_filter.params.push(SqlValue::Integer(id));
+                let p2 = sql_filter.params.len();
+                sql_filter.where_clause.push_str(&format!(
+                    " AND (p.captured_at > ?{p1} OR (p.captured_at = ?{p1} AND p.id > ?{p2}))"
+                ));
+            }
+            PhotoSort::UpdatedDesc => {
+                let (ts_str, id_str) = cursor
+                    .split_once(':')
+                    .ok_or_else(|| AppError::BadRequest("invalid cursor format".into()))?;
+                let ts: i64 = ts_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor timestamp".into()))?;
+                let id: i64 = id_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor id".into()))?;
+                sql_filter.params.push(SqlValue::Integer(ts));
+                let p1 = sql_filter.params.len();
+                sql_filter.params.push(SqlValue::Integer(id));
+                let p2 = sql_filter.params.len();
+                sql_filter.where_clause.push_str(&format!(
+                    " AND (p.updated_at < ?{p1} OR (p.updated_at = ?{p1} AND p.id < ?{p2}))"
+                ));
+            }
+            PhotoSort::RatingDesc => {
+                let mut parts = cursor.splitn(3, ':');
+                let r_str = parts
+                    .next()
+                    .ok_or_else(|| AppError::BadRequest("invalid cursor format".into()))?;
+                let ts_str = parts
+                    .next()
+                    .ok_or_else(|| AppError::BadRequest("invalid cursor format".into()))?;
+                let id_str = parts
+                    .next()
+                    .ok_or_else(|| AppError::BadRequest("invalid cursor format".into()))?;
+                let rating: i64 = r_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor rating".into()))?;
+                let ts: i64 = ts_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor timestamp".into()))?;
+                let id: i64 = id_str
+                    .parse()
+                    .map_err(|_| AppError::BadRequest("invalid cursor id".into()))?;
+                sql_filter.params.push(SqlValue::Integer(rating));
+                let p1 = sql_filter.params.len();
+                sql_filter.params.push(SqlValue::Integer(ts));
+                let p2 = sql_filter.params.len();
+                sql_filter.params.push(SqlValue::Integer(id));
+                let p3 = sql_filter.params.len();
+                sql_filter.where_clause.push_str(&format!(
+                    " AND (p.rating < ?{p1} OR (p.rating = ?{p1} AND (p.captured_at < ?{p2} OR (p.captured_at = ?{p2} AND p.id < ?{p3}))))"
+                ));
+            }
+            PhotoSort::Random => {}
+        }
     }
 
     let query_limit = if is_random {
@@ -230,17 +343,19 @@ pub fn list_photos(
         .push(SqlValue::Integer(query_limit as i64));
     let limit_idx = sql_filter.params.len();
 
-    let order_clause = if is_random {
-        "RANDOM()"
-    } else {
-        "p.captured_at DESC, p.id DESC"
+    let order_clause = match sort {
+        PhotoSort::DateDesc => "p.captured_at DESC, p.id DESC",
+        PhotoSort::DateAsc => "p.captured_at ASC, p.id ASC",
+        PhotoSort::UpdatedDesc => "p.updated_at DESC, p.id DESC",
+        PhotoSort::RatingDesc => "p.rating DESC, p.captured_at DESC, p.id DESC",
+        PhotoSort::Random => "RANDOM()",
     };
 
     let sql = format!(
         "SELECT p.id, p.lrc_uuid, p.content_rev, p.meta_rev, p.captured_at,
                 p.width, p.height, p.aspect_ratio, p.thumbhash, p.dominant_hex,
                 p.rating, p.pick_flag, p.color_label, p.family_fav_count,
-                p.folder_id
+                p.folder_id, p.updated_at
          FROM photos p
          WHERE {}
          ORDER BY {}
@@ -253,8 +368,10 @@ pub fn list_photos(
         let id: i64 = r.get(0)?;
         let content_rev: i64 = r.get(2)?;
         let folder_id: Option<i64> = r.get(14)?;
+        let updated_at: i64 = r.get(15)?;
         Ok((
             folder_id,
+            updated_at,
             PhotoSummary {
                 id,
                 lrc_uuid: r.get(1)?,
@@ -281,7 +398,7 @@ pub fn list_photos(
         let mut bucket_index: HashMap<Option<i64>, usize> = HashMap::new();
         let mut buckets: Vec<VecDeque<PhotoSummary>> = Vec::new();
         for row in rows {
-            let (folder_id, photo) = row?;
+            let (folder_id, _updated_at, photo) = row?;
             if let Some(&idx) = bucket_index.get(&folder_id) {
                 buckets[idx].push_back(photo);
             } else {
@@ -309,15 +426,22 @@ pub fn list_photos(
     } else {
         let mut list = Vec::with_capacity(limit + 1);
         for row in rows {
-            list.push(row?.1);
+            let (_folder_id, updated_at, photo) = row?;
+            list.push((updated_at, photo));
         }
         let cursor = if list.len() > limit {
             list.truncate(limit);
-            list.last().map(|p| format!("{}:{}", p.captured_at, p.id))
+            list.last().map(|(updated_at, p)| match sort {
+                PhotoSort::UpdatedDesc => format!("{updated_at}:{}", p.id),
+                PhotoSort::RatingDesc => format!("{}:{}:{}", p.rating, p.captured_at, p.id),
+                PhotoSort::DateDesc | PhotoSort::DateAsc | PhotoSort::Random => {
+                    format!("{}:{}", p.captured_at, p.id)
+                }
+            })
         } else {
             None
         };
-        (list, cursor)
+        (list.into_iter().map(|(_, p)| p).collect(), cursor)
     };
 
     Ok(PhotoPageResponse { items, next_cursor })

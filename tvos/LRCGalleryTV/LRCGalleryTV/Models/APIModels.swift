@@ -226,6 +226,33 @@ struct PhotoFilter: Hashable, Sendable {
     var query: String?
 }
 
+enum PhotoSortOrder: String, CaseIterable, Identifiable, Sendable {
+    case dateDesc = "date_desc"
+    case dateAsc = "date_asc"
+    case updatedDesc = "updated_desc"
+    case ratingDesc = "rating_desc"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .dateDesc: return "Date Taken (Newest)"
+        case .dateAsc: return "Date Taken (Oldest)"
+        case .updatedDesc: return "Recently Updated"
+        case .ratingDesc: return "Highest Rated"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .dateDesc: return "Date: Newest"
+        case .dateAsc: return "Date: Oldest"
+        case .updatedDesc: return "Last Updated"
+        case .ratingDesc: return "Top Rated"
+        }
+    }
+}
+
 enum SlideshowTransition: String, CaseIterable, Identifiable, Sendable {
     case crossfade
     case kenBurns

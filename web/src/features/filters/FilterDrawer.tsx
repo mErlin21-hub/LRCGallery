@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, RotateCcw, Search, X } from 'lucide-react';
-import type { FacetBucket, FacetsResponse, PhotoFilters } from '../../api/types';
+import type { FacetBucket, FacetsResponse, PhotoFilters, PhotoSort } from '../../api/types';
 
 interface FilterDrawerProps {
   open: boolean;
@@ -191,6 +191,41 @@ export function FilterDrawer({
         </div>
 
         <div className="flex-1 space-y-6 overflow-y-auto p-5">
+          {/* Sort Order */}
+          <div className="space-y-2">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              Sort By
+            </h3>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { value: 'date_desc', label: 'Date Taken (Newest)' },
+                  { value: 'date_asc', label: 'Date Taken (Oldest)' },
+                  { value: 'updated_desc', label: 'Recently Updated' },
+                  { value: 'rating_desc', label: 'Highest Rated' },
+                ] as { value: PhotoSort; label: string }[]
+              ).map((opt) => {
+                const active = (filters.sort ?? 'date_desc') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      onSetFilter('sort', opt.value === 'date_desc' ? undefined : opt.value)
+                    }
+                    className={`rounded-xl border px-2.5 py-2 text-xs font-medium transition sm:rounded-lg sm:py-1.5 ${
+                      active
+                        ? 'border-amber-400/70 bg-amber-400/20 text-amber-200'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Min Stars */}
           <div className="space-y-2">
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">

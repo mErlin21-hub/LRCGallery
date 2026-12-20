@@ -43,6 +43,14 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Browsing") {
+                    Picker("Photo Sort Order", selection: $settings.photoSort) {
+                        ForEach(PhotoSortOrder.allCases) { sort in
+                            Text(sort.label).tag(sort)
+                        }
+                    }
+                }
+
                 Section("4K Slideshow") {
                     Picker("Slide Interval", selection: $settings.slideshowInterval) {
                         ForEach(SlideshowInterval.allCases) { interval in
