@@ -8,6 +8,8 @@ import {
   FlagOff,
   Heart,
   Info,
+  Maximize2,
+  Minimize2,
   Play,
   Share2,
   Star,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { fetchPhotoDetail } from '../../api/client';
 import type { CurationUpdateRequest, PhotoSummary } from '../../api/types';
+import { useFullscreen } from '../../lib/useFullscreen';
 import { shareOrDownloadPhoto } from '../export/exportActions';
 import { AttributesSheet } from './AttributesSheet';
 
@@ -42,6 +45,7 @@ export function Lightbox({
   onStartSlideshowAt,
 }: LightboxProps) {
   const photo = photos[index];
+  const { isSupported: fsSupported, isFullscreen, toggleFullscreen } = useFullscreen();
   const [showInfo, setShowInfo] = useState(false);
   const [chromeVisible, setChromeVisible] = useState(true);
   const [scale, setScale] = useState(1);
@@ -104,6 +108,8 @@ export function Lightbox({
       } else if (e.key === ' ') {
         e.preventDefault();
         onStartSlideshowAt(index);
+      } else if (e.key === 'F' && e.shiftKey) {
+        void toggleFullscreen();
       } else if (e.key === 'f' || e.key === 'F') {
         onCurate(photo.id, { toggle_favorite: true });
       } else if (canEditRatings && e.key >= '0' && e.key <= '5') {
@@ -126,7 +132,7 @@ export function Lightbox({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [photo, index, photos.length, canEditRatings, detail?.filename, detail?.pick_flag, onChangeIndex, onClose, onCurate, onStartSlideshowAt]);
+  }, [photo, index, photos.length, canEditRatings, detail?.filename, detail?.pick_flag, onChangeIndex, onClose, onCurate, onStartSlideshowAt, toggleFullscreen]);
 
   if (!photo) return null;
 
@@ -209,6 +215,26 @@ export function Lightbox({
             >
               <Play className="h-5 w-5" />
             </button>
+
+            {fsSupported && (
+              <button
+                type="button"
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                title={isFullscreen ? 'Exit fullscreen (Shift+F)' : 'Enter fullscreen (Shift+F)'}
+                onClick={() => void toggleFullscreen()}
+                className={`rounded-full p-2.5 backdrop-blur-md transition ${
+                  isFullscreen
+                    ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/40'
+                    : 'bg-black/55 text-zinc-200 hover:bg-zinc-800'
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-5 w-5" />
+                ) : (
+                  <Maximize2 className="h-5 w-5" />
+                )}
+              </button>
+            )}
 
             <button
               type="button"

@@ -4,6 +4,8 @@ import {
   FolderKanban,
   Heart,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
   Play,
   Search,
   Shield,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { FacetsResponse, PhotoFilters, PhotoSort } from '../../api/types';
 import { formatYm } from '../../lib/format';
+import { useFullscreen } from '../../lib/useFullscreen';
 import type { ViewMode } from './usePhotoFilters';
 
 interface FilterBarProps {
@@ -50,6 +53,7 @@ export function FilterBar({
   backSyncEnabled = false,
   pendingOutbox = 0,
 }: FilterBarProps) {
+  const { isSupported: fsSupported, isFullscreen, toggleFullscreen } = useFullscreen();
   const [searchInput, setSearchInput] = useState(filters.q ?? '');
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -297,6 +301,27 @@ export function FilterBar({
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span className="hidden lg:inline">Present</span>
+            </button>
+          )}
+
+          {/* Fullscreen Toggle Button */}
+          {fsSupported && (
+            <button
+              type="button"
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              onClick={() => void toggleFullscreen()}
+              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition sm:h-auto sm:w-auto sm:p-1.5 ${
+                isFullscreen
+                  ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
+                  : 'border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:border-zinc-700'
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
             </button>
           )}
 

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
+  Minimize2,
   Pause,
   Play,
   Shuffle,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { PhotoSummary } from '../../api/types';
 import { formatDateShort } from '../../lib/format';
+import { useFullscreen } from '../../lib/useFullscreen';
 
 interface SlideshowModalProps {
   photos: PhotoSummary[];
@@ -22,7 +24,7 @@ export function SlideshowModal({
   initialIndex = 0,
   onClose,
 }: SlideshowModalProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { isSupported: fsSupported, isFullscreen, toggleFullscreen } = useFullscreen();
   const [orderPos, setOrderPos] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [shuffle, setShuffle] = useState(false);
@@ -83,26 +85,21 @@ export function SlideshowModal({
         setOrderPos((p) => (p + 1) % Math.max(1, orderedIndices.length));
       } else if (e.key === 'ArrowLeft') {
         setOrderPos((p) => (p - 1 + orderedIndices.length) % Math.max(1, orderedIndices.length));
+      } else if (e.key === 'f' || e.key === 'F') {
+        void toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [orderedIndices.length, onClose]);
+  }, [orderedIndices.length, onClose, toggleFullscreen]);
 
   const currentPhoto = photos[orderedIndices[orderPos] ?? 0];
   if (!currentPhoto) return null;
 
-  const toggleFullscreen = async () => {
-    if (!document.fullscreenElement && containerRef.current) {
-      await containerRef.current.requestFullscreen().catch(() => {});
-    } else if (document.fullscreenElement) {
-      await document.exitFullscreen().catch(() => {});
-    }
-  };
+  const slideSrc = isFullscreen && currentPhoto.full_url ? currentPhoto.full_url : currentPhoto.view_url;
 
   return (
     <div
-      ref={containerRef}
       style={{
         background: `radial-gradient(circle at center, ${currentPhoto.dominant_hex}33 0%, #050507 70%)`,
       }}
@@ -110,7 +107,7 @@ export function SlideshowModal({
     >
       <img
         key={currentPhoto.id}
-        src={currentPhoto.view_url}
+        src={slideSrc}
         alt=""
         className="max-h-full max-w-full select-none object-contain p-2 transition-opacity duration-500 sm:p-6"
       />
@@ -193,14 +190,19 @@ export function SlideshowModal({
             ))}
           </select>
 
-          <button
-            type="button"
-            aria-label="Fullscreen"
-            onClick={() => void toggleFullscreen()}
-            className="p-1 text-zinc-300 hover:text-white"
-          >
-            <Maximize2 className="h-4 w-4" />
-          </button>
+          {fsSupported && (
+            <button
+              type="button"
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              title={isFullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
+              onClick={() => void toggleFullscreen()}
+              className={`p-1 transition ${
+                isFullscreen ? 'text-amber-300 hover:text-amber-200' : 'text-zinc-300 hover:text-white'
+              }`}
+            >
+              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+          )}
         </div>
       </div>
     </div>
