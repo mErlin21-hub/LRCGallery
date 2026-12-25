@@ -17,12 +17,20 @@ web/dist/
 *.db-wal
 *.db-shm
 *.log
-data/
+/data/
 backups/
 **/.DS_Store
 
 # Apple TV / Xcode
 tvos/LRCGalleryTV/Local.xcconfig
-**/xcuserdata/
+**/xcuser/data/
 **/*.xcuserstate
 **/DerivedData/
+
+# Android TV / Gradle
+androidtv/**/.gradle/
+androidtv/**/build/
+androidtv/**/local.properties
+androidtv/**/*.apk
+androidtv/**/*.jks
+androidtv/**/*.keystore

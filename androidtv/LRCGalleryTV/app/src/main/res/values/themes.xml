@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LRCGalleryTV" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0A0A0C</item>
+        <item name="android:colorBackground">#0A0A0C</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

@@ -1,6 +1,6 @@
 # LRCGallery
 
-**Self-hosted photo gallery for Adobe Lightroom Classic** — mirror your entire Lightroom Classic catalog (60k–200k+ photos) to a **Synology NAS**, Raspberry Pi, or Docker server for fast multi-device browsing, EXIF inspection, slideshow presentation, **iPhone & iPad Home Screen PWA** viewing, and native **Apple TV 4K (`tvOS`)** slideshows.
+**Self-hosted photo gallery for Adobe Lightroom Classic** — mirror your entire Lightroom Classic catalog (60k–200k+ photos) to a **Synology NAS**, Raspberry Pi, or Docker server for fast multi-device browsing, EXIF inspection, slideshow presentation, **iPhone & iPad Home Screen PWA** viewing, and native **Apple TV 4K (`tvOS`)** & **Google TV / Android TV** slideshows.
 
 ![LRCGallery Desktop Timeline Grid](docs/screenshots/desktop-grid.png)
 
@@ -24,6 +24,7 @@
 - **Frontend (`web/`):** React, Vite, TypeScript, Tailwind CSS, TanStack Query & Virtual, plus PNG `apple-touch-icon` & standalone iOS/iPadOS PWA support.
 - **Lightroom Classic Plugin (`plugin/LRCGallery.lrdevplugin/`):** Lua Publish Service + **Sync Now (Push & Pull)** + **Fast Backfill** using batch catalog metadata calls and resilient error isolation.
 - **Apple TV App (`tvos/LRCGalleryTV/`):** Native SwiftUI `tvOS 18.0+` 4K client (Home hero & shelves, Events, Photos, Collections & Siri Search, progressive `3840px` JPEG slideshow with Crossfade/Ken Burns, filter-wide Shuffle, and safe Favorite-only curation).
+- **Google TV / Android TV App (`androidtv/LRCGalleryTV/`):** Native Kotlin + Jetpack Compose for TV 4K client with full feature parity (rotating Home hero & shelves, Events, Photos with sort & quick filters, Collections & Search, Crossfade/Ken Burns/Cut slideshow, filter-wide Shuffle, and Favorite-only curation — no 7-day sideload expiry).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full technical design.
 
@@ -60,13 +61,14 @@ For Synology NAS SSH deployment, automated pre-deploy SQLite snapshots, and inst
 
 See [plugin/LRCGallery.lrdevplugin/README.md](plugin/LRCGallery.lrdevplugin/README.md) for all plugin workflows and options.
 
-## Apple TV (`tvOS`) & Finder Access
+## TV Apps (Apple TV & Google TV) & Finder Access
 
-LRCGallery gives you two ways to view your catalog on Apple TV:
+LRCGallery gives you three ways to view your catalog on the big screen:
 
 - **Native Apple TV App (`tvos/LRCGalleryTV`):** Built-in SwiftUI `tvOS` app streaming true **3840px 4K** JPEGs with Home hero & shelves, Events, Search, filter-wide **Shuffle**, and a Crossfade / Ken Burns slideshow engine — completely free via Xcode. See [tvos/LRCGalleryTV/README.md](tvos/LRCGalleryTV/README.md) for wireless installation steps.
+- **Native Google TV / Android TV App (`androidtv/LRCGalleryTV`):** Built-in Kotlin + Jetpack Compose for TV app with full 4K playback, D-pad remote controls, filter-wide **Shuffle**, and permanent sideloaded installation via `adb`. See [androidtv/LRCGalleryTV/README.md](androidtv/LRCGalleryTV/README.md) for build and sideload steps.
 - **Read-Only WebDAV (`/webdav/`):** Exposes `Events/<Year>/<Event>/`, `Favorites/`, `5 Stars/`, `4+ Stars/`, and `Recent/` at `http://<your-server>:8090/webdav/` for third-party Apple TV WebDAV photo viewers (**Pixette**, **Owlfiles**, **FE File Explorer**) or **macOS Finder (`⌘K`)**.
-- **Authentication:** If Owner/Family accounts are configured in Web **Admin**, enter your LRCGallery username & password for WebDAV HTTP Basic Auth or use **TV Pairing** 6-digit PINs for the native `tvOS` app.
+- **Authentication:** If Owner/Family accounts are configured in Web **Admin**, enter your LRCGallery username & password for WebDAV HTTP Basic Auth or use **TV Pairing** 6-digit PINs for the native `tvOS` and Android TV apps.
 
 ## Security Note
 
