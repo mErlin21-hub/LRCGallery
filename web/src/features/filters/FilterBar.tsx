@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowUpDown,
   FolderKanban,
   Heart,
@@ -34,6 +35,8 @@ interface FilterBarProps {
   onOpenAdmin: () => void;
   backSyncEnabled?: boolean;
   pendingOutbox?: number;
+  returnLabel?: string;
+  onReturn?: () => void;
 }
 
 export function FilterBar({
@@ -52,6 +55,8 @@ export function FilterBar({
   onOpenAdmin,
   backSyncEnabled = false,
   pendingOutbox = 0,
+  returnLabel,
+  onReturn,
 }: FilterBarProps) {
   const { isSupported: fsSupported, isFullscreen, toggleFullscreen } = useFullscreen();
   const [searchInput, setSearchInput] = useState(filters.q ?? '');
@@ -286,6 +291,9 @@ export function FilterBar({
               <option value="rating_desc" className="bg-zinc-900 text-zinc-100">
                 Highest Rated
               </option>
+              <option value="random" className="bg-zinc-900 text-zinc-100">
+                Random (Shuffle)
+              </option>
             </select>
           </label>
         )}
@@ -374,9 +382,19 @@ export function FilterBar({
         </div>
       )}
 
-      {/* Active Filter Chips Row */}
-      {activeChips.length > 0 && (
+      {/* Active Filter Chips / Back Navigation Row */}
+      {(activeChips.length > 0 || (returnLabel && onReturn)) && (
         <div className="no-scrollbar mx-auto flex max-w-[1800px] items-center gap-1.5 overflow-x-auto px-3 pb-2 sm:px-4">
+          {returnLabel && onReturn && (
+            <button
+              type="button"
+              onClick={onReturn}
+              className="flex shrink-0 items-center gap-1 rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-[11px] font-medium text-amber-200 transition hover:border-amber-300 hover:bg-amber-400/25"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              <span>{returnLabel}</span>
+            </button>
+          )}
           {activeChips.map((chip) => (
             <button
               key={chip.label}
@@ -388,13 +406,15 @@ export function FilterBar({
               <X className="h-3 w-3 text-zinc-400" />
             </button>
           ))}
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="shrink-0 px-2 py-1 text-[11px] font-medium text-amber-400 hover:text-amber-300"
-          >
-            Clear all
-          </button>
+          {activeChips.length > 0 && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="shrink-0 px-2 py-1 text-[11px] font-medium text-amber-400 hover:text-amber-300"
+            >
+              {returnLabel ? 'Reset' : 'Clear all'}
+            </button>
+          )}
         </div>
       )}
     </header>

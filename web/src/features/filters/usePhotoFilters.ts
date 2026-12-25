@@ -4,7 +4,12 @@ import type { PhotoFilters, PhotoSort } from '../../api/types';
 export type ViewMode = 'timeline' | 'events';
 
 function parseSort(raw: string | null): PhotoSort | undefined {
-  if (raw === 'date_asc' || raw === 'updated_desc' || raw === 'rating_desc') {
+  if (
+    raw === 'date_asc' ||
+    raw === 'updated_desc' ||
+    raw === 'rating_desc' ||
+    raw === 'random'
+  ) {
     return raw;
   }
   return undefined;
@@ -44,7 +49,7 @@ function readFiltersFromLocation(): { filters: PhotoFilters; viewMode: ViewMode 
   return { filters, viewMode };
 }
 
-function writeUrlState(filters: PhotoFilters, viewMode: ViewMode) {
+function writeUrlState(filters: PhotoFilters, viewMode: ViewMode, push = false) {
   const sp = new URLSearchParams();
   if (viewMode === 'events') sp.set('view', 'events');
   for (const [k, v] of Object.entries(filters)) {
@@ -54,7 +59,11 @@ function writeUrlState(filters: PhotoFilters, viewMode: ViewMode) {
   }
   const qs = sp.toString();
   const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-  window.history.replaceState(null, '', nextUrl);
+  if (push) {
+    window.history.pushState(null, '', nextUrl);
+  } else {
+    window.history.replaceState(null, '', nextUrl);
+  }
 }
 
 export function usePhotoFilters() {
@@ -91,17 +100,23 @@ export function usePhotoFilters() {
   );
 
   const patchFilters = useCallback(
-    (patch: Partial<PhotoFilters>, nextViewMode?: ViewMode) => {
+    (patch: Partial<PhotoFilters>, nextViewMode?: ViewMode, push = false) => {
       const targetMode = nextViewMode ?? viewMode;
       setFiltersState((prev) => {
         const next = { ...prev, ...patch };
         if (nextViewMode) setViewModeState(nextViewMode);
-        writeUrlState(next, targetMode);
+        writeUrlState(next, targetMode, push);
         return next;
       });
     },
     [viewMode]
   );
+
+  const restoreState = useCallback((nextFilters: PhotoFilters, nextViewMode: ViewMode) => {
+    setFiltersState(nextFilters);
+    setViewModeState(nextViewMode);
+    writeUrlState(nextFilters, nextViewMode, false);
+  }, []);
 
   const setViewMode = useCallback(
     (mode: ViewMode) => {
@@ -129,6 +144,7 @@ export function usePhotoFilters() {
     activeFilterCount,
     setFilter,
     patchFilters,
+    restoreState,
     setViewMode,
     resetFilters,
   };

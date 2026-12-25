@@ -56,7 +56,10 @@ export function fetchPhotos(
     cursor: cursor ?? undefined,
     limit,
   });
-  return fetchJson<PhotoPageResponse>(`/api/v1/photos${qs}`);
+  return fetchJson<PhotoPageResponse>(
+    `/api/v1/photos${qs}`,
+    filters.sort === 'random' ? { cache: 'no-store' } : undefined
+  );
 }
 
 export function fetchPhotoDetail(id: number): Promise<PhotoDetail> {

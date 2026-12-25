@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CheckSquare, Download, ImageOff, Play, X } from 'lucide-react';
 import type { PhotoSummary } from '../../api/types';
@@ -11,6 +11,9 @@ interface PhotoGridProps {
   isLoading: boolean;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
+  scrollKey: string;
+  scrollTopRef: MutableRefObject<number>;
+  pendingRestoreScrollRef: MutableRefObject<{ key: string; top: number } | null>;
   onLoadMore: () => void;
   onOpenPhoto: (photoId: number) => void;
   onStartSlideshow: (subsetIds?: number[]) => void;
@@ -21,12 +24,16 @@ export function PhotoGrid({
   isLoading,
   isFetchingNextPage,
   hasNextPage,
+  scrollKey,
+  scrollTopRef,
+  pendingRestoreScrollRef,
   onLoadMore,
   onOpenPhoto,
   onStartSlideshow,
 }: PhotoGridProps) {
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const prevScrollKeyRef = useRef<string>(scrollKey);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [zipBusy, setZipBusy] = useState<'full' | 'view' | null>(null);
   const [zipError, setZipError] = useState<string | null>(null);
@@ -89,6 +96,35 @@ export function PhotoGrid({
   });
 
   const virtualItems = rowVirtualizer.getVirtualItems();
+
+  useEffect(() => {
+    if (!scrollEl) return;
+    const onScroll = () => {
+      scrollTopRef.current = scrollEl.scrollTop;
+    };
+    scrollEl.addEventListener('scroll', onScroll, { passive: true });
+    return () => scrollEl.removeEventListener('scroll', onScroll);
+  }, [scrollEl, scrollTopRef]);
+
+  useEffect(() => {
+    if (!scrollEl) return;
+    const pending = pendingRestoreScrollRef.current;
+    if (pending && pending.key === scrollKey) {
+      if (rows.length === 0) return;
+      const raf = window.requestAnimationFrame(() => {
+        scrollEl.scrollTop = pending.top;
+        scrollTopRef.current = pending.top;
+        pendingRestoreScrollRef.current = null;
+        prevScrollKeyRef.current = scrollKey;
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+    if (prevScrollKeyRef.current !== scrollKey) {
+      prevScrollKeyRef.current = scrollKey;
+      scrollEl.scrollTop = 0;
+      scrollTopRef.current = 0;
+    }
+  }, [scrollEl, scrollKey, rows.length, pendingRestoreScrollRef, scrollTopRef]);
 
   useEffect(() => {
     if (!hasNextPage || isFetchingNextPage || rows.length === 0) return;

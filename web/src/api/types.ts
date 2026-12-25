@@ -118,7 +118,7 @@ export interface CollectionItem {
   photo_count: number;
 }
 
-export type PhotoSort = 'date_desc' | 'date_asc' | 'updated_desc' | 'rating_desc';
+export type PhotoSort = 'date_desc' | 'date_asc' | 'updated_desc' | 'rating_desc' | 'random';
 
 export interface PhotoFilters {
   q?: string;

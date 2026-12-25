@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useInfiniteQuery,
   useMutation,
@@ -26,6 +26,7 @@ import {
 import type {
   CurationUpdateRequest,
   PhotoDetail,
+  PhotoFilters,
   PhotoPageResponse,
   PhotoSummary,
 } from './api/types';
@@ -33,7 +34,7 @@ import { AdminModal } from './features/auth/AdminModal';
 import { useLiveEvents } from './features/events/useLiveEvents';
 import { FilterBar } from './features/filters/FilterBar';
 import { FilterDrawer } from './features/filters/FilterDrawer';
-import { usePhotoFilters } from './features/filters/usePhotoFilters';
+import { usePhotoFilters, type ViewMode } from './features/filters/usePhotoFilters';
 import { EventsView } from './features/folders/EventsView';
 import { PhotoGrid } from './features/grid/PhotoGrid';
 import { TimelineScrubber } from './features/grid/TimelineScrubber';
@@ -48,6 +49,7 @@ export function App() {
     activeFilterCount,
     setFilter,
     patchFilters,
+    restoreState,
     setViewMode,
     resetFilters,
   } = usePhotoFilters();
@@ -56,10 +58,90 @@ export function App() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [lightboxPhotoId, setLightboxPhotoId] = useState<number | null>(null);
+  const [eventsSearch, setEventsSearch] = useState('');
+  const [eventsYearFilter, setEventsYearFilter] = useState<number | null>(null);
+  const eventsScrollTopRef = useRef(0);
+  const timelineScrollTopRef = useRef(0);
+  const pendingRestoreScrollRef = useRef<{ key: string; top: number } | null>(null);
+  const [returnOrigin, setReturnOrigin] = useState<{
+    viewMode: ViewMode;
+    label: string;
+    filters: PhotoFilters;
+    scrollKey: string;
+    timelineScrollTop: number;
+  } | null>(null);
   const [slideshowState, setSlideshowState] = useState<{
     photos: PhotoSummary[];
     initialIndex: number;
+    isSubset: boolean;
   } | null>(null);
+
+  const scrollKey = useMemo(() => JSON.stringify(filters), [filters]);
+
+  const enterAlbum = useCallback(
+    (patch: Partial<PhotoFilters>) => {
+      if (viewMode === 'events') {
+        setReturnOrigin({
+          viewMode: 'events',
+          label: 'Back to Events',
+          filters: { ...filters },
+          scrollKey,
+          timelineScrollTop: timelineScrollTopRef.current,
+        });
+      } else if (filters.folder_id === undefined && filters.collection_id === undefined) {
+        setReturnOrigin({
+          viewMode: 'timeline',
+          label: 'Back to Timeline',
+          filters: { ...filters },
+          scrollKey,
+          timelineScrollTop: timelineScrollTopRef.current,
+        });
+      }
+      patchFilters(patch, 'timeline', true);
+    },
+    [viewMode, filters, scrollKey, patchFilters]
+  );
+
+  const returnToOrigin = useCallback(() => {
+    if (!returnOrigin) return;
+    if (returnOrigin.viewMode === 'timeline') {
+      pendingRestoreScrollRef.current = {
+        key: returnOrigin.scrollKey,
+        top: returnOrigin.timelineScrollTop,
+      };
+    }
+    restoreState(returnOrigin.filters, returnOrigin.viewMode);
+    setReturnOrigin(null);
+  }, [returnOrigin, restoreState]);
+
+  const handleSetFilter = useCallback(
+    <K extends keyof PhotoFilters>(key: K, value: PhotoFilters[K]) => {
+      if ((key === 'folder_id' || key === 'collection_id') && value !== undefined) {
+        enterAlbum({ [key]: value } as Partial<PhotoFilters>);
+        return;
+      }
+      if ((key === 'folder_id' || key === 'collection_id') && value === undefined && returnOrigin) {
+        returnToOrigin();
+        return;
+      }
+      setFilter(key, value);
+    },
+    [enterAlbum, returnOrigin, returnToOrigin, setFilter]
+  );
+
+  const handleResetFilters = useCallback(() => {
+    if (returnOrigin) {
+      returnToOrigin();
+      return;
+    }
+    resetFilters();
+  }, [returnOrigin, returnToOrigin, resetFilters]);
+
+  useEffect(() => {
+    if (viewMode === 'events' && returnOrigin?.viewMode === 'events') {
+      setReturnOrigin(null);
+    }
+  }, [viewMode, returnOrigin]);
 
   const authQuery = useQuery({
     queryKey: ['auth-status'],
@@ -174,12 +256,12 @@ export function App() {
   });
 
   const handleStartSlideshow = (subsetIds?: number[], startAt = 0) => {
-    const list =
-      subsetIds && subsetIds.length > 0
-        ? photos.filter((p) => subsetIds.includes(p.id))
-        : photos;
+    const isSubset = Boolean(subsetIds && subsetIds.length > 0);
+    const list = isSubset
+      ? photos.filter((p) => subsetIds!.includes(p.id))
+      : photos;
     if (list.length === 0) return;
-    setSlideshowState({ photos: list, initialIndex: startAt });
+    setSlideshowState({ photos: list, initialIndex: startAt, isSubset });
   };
 
   const years = facetsQuery.data?.years ?? [];
@@ -194,17 +276,20 @@ export function App() {
         totalLoaded={photos.length}
         mobileSearchOpen={mobileSearchOpen}
         onCloseMobileSearch={() => setMobileSearchOpen(false)}
-        onSetFilter={setFilter}
+        onSetFilter={handleSetFilter}
         onSetViewMode={(mode) => {
           setMobileSearchOpen(false);
+          if (mode === 'events') setReturnOrigin(null);
           setViewMode(mode);
         }}
-        onResetFilters={resetFilters}
+        onResetFilters={handleResetFilters}
         onOpenDrawer={() => setDrawerOpen(true)}
         onStartSlideshow={() => handleStartSlideshow()}
         onOpenAdmin={() => setAdminOpen(true)}
         backSyncEnabled={adminStatusQuery.data?.back_sync_enabled}
         pendingOutbox={adminStatusQuery.data?.pending_outbox}
+        returnLabel={returnOrigin?.label}
+        onReturn={returnOrigin ? returnToOrigin : undefined}
       />
 
       {/* Mobile Year Quick-Jump Strip */}
@@ -256,7 +341,12 @@ export function App() {
         <EventsView
           folders={foldersQuery.data ?? []}
           isLoading={foldersQuery.isLoading}
-          onSelectFolder={(folderId) => patchFilters({ folder_id: folderId }, 'timeline')}
+          search={eventsSearch}
+          onSearchChange={setEventsSearch}
+          yearFilter={eventsYearFilter}
+          onYearFilterChange={setEventsYearFilter}
+          scrollTopRef={eventsScrollTopRef}
+          onSelectFolder={(folderId) => enterAlbum({ folder_id: folderId })}
         />
       ) : (
         <>
@@ -265,6 +355,9 @@ export function App() {
             isLoading={photosQuery.isLoading}
             isFetchingNextPage={photosQuery.isFetchingNextPage}
             hasNextPage={Boolean(photosQuery.hasNextPage)}
+            scrollKey={scrollKey}
+            scrollTopRef={timelineScrollTopRef}
+            pendingRestoreScrollRef={pendingRestoreScrollRef}
             onLoadMore={() => void photosQuery.fetchNextPage()}
             onOpenPhoto={(photoId) => setLightboxPhotoId(photoId)}
             onStartSlideshow={(ids) => handleStartSlideshow(ids, 0)}
@@ -354,8 +447,8 @@ export function App() {
         filters={filters}
         facets={facetsQuery.data}
         onClose={() => setDrawerOpen(false)}
-        onSetFilter={setFilter}
-        onResetFilters={resetFilters}
+        onSetFilter={handleSetFilter}
+        onResetFilters={handleResetFilters}
       />
 
       {lightboxIndex >= 0 && (
@@ -377,7 +470,7 @@ export function App() {
           }}
           onClose={() => setLightboxPhotoId(null)}
           onCurate={(id, req) => curateMutation.mutate({ id, req })}
-          onFilterByFolder={(fid) => patchFilters({ folder_id: fid }, 'timeline')}
+          onFilterByFolder={(fid) => enterAlbum({ folder_id: fid })}
           onStartSlideshowAt={(idx) => {
             setLightboxPhotoId(null);
             handleStartSlideshow(undefined, idx);
@@ -388,6 +481,8 @@ export function App() {
       {slideshowState && (
         <SlideshowModal
           photos={slideshowState.photos}
+          filters={filters}
+          isSubset={slideshowState.isSubset}
           initialIndex={slideshowState.initialIndex}
           onClose={() => setSlideshowState(null)}
         />

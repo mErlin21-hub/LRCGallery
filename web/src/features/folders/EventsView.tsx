@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { FolderOpen, Images, Search, X } from 'lucide-react';
 import type { FolderItem } from '../../api/types';
 import { decodeThumbHashUrl } from '../../lib/thumbhash';
@@ -6,12 +6,36 @@ import { decodeThumbHashUrl } from '../../lib/thumbhash';
 interface EventsViewProps {
   folders: FolderItem[];
   isLoading: boolean;
+  search: string;
+  onSearchChange: (value: string) => void;
+  yearFilter: number | null;
+  onYearFilterChange: (value: number | null) => void;
+  scrollTopRef: MutableRefObject<number>;
   onSelectFolder: (folderId: number) => void;
 }
 
-export function EventsView({ folders, isLoading, onSelectFolder }: EventsViewProps) {
-  const [search, setSearch] = useState('');
-  const [yearFilter, setYearFilter] = useState<number | null>(null);
+export function EventsView({
+  folders,
+  isLoading,
+  search,
+  onSearchChange,
+  yearFilter,
+  onYearFilterChange,
+  scrollTopRef,
+  onSelectFolder,
+}: EventsViewProps) {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || isLoading || folders.length === 0) return;
+    const targetTop = scrollTopRef.current;
+    if (targetTop <= 0) return;
+    const raf = window.requestAnimationFrame(() => {
+      el.scrollTop = targetTop;
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [isLoading, folders.length, scrollTopRef]);
 
   const years = useMemo(() => {
     const set = new Set<number>();
@@ -74,7 +98,7 @@ export function EventsView({ folders, isLoading, onSelectFolder }: EventsViewPro
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => onSearchChange(e.target.value)}
               placeholder={`Filter ${folders.length} events or folders…`}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 py-2 pr-8 pl-8 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-400/60 focus:outline-none sm:py-1.5"
             />
@@ -82,7 +106,7 @@ export function EventsView({ folders, isLoading, onSelectFolder }: EventsViewPro
               <button
                 type="button"
                 aria-label="Clear event filter"
-                onClick={() => setSearch('')}
+                onClick={() => onSearchChange('')}
                 className="absolute top-1/2 right-2.5 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
               >
                 <X className="h-3.5 w-3.5" />
@@ -94,7 +118,7 @@ export function EventsView({ folders, isLoading, onSelectFolder }: EventsViewPro
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
               <button
                 type="button"
-                onClick={() => setYearFilter(null)}
+                onClick={() => onYearFilterChange(null)}
                 className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
                   yearFilter === null
                     ? 'border-amber-400/70 bg-amber-400/20 text-amber-200'
@@ -107,7 +131,7 @@ export function EventsView({ folders, isLoading, onSelectFolder }: EventsViewPro
                 <button
                   key={yr}
                   type="button"
-                  onClick={() => setYearFilter(yearFilter === yr ? null : yr)}
+                  onClick={() => onYearFilterChange(yearFilter === yr ? null : yr)}
                   className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
                     yearFilter === yr
                       ? 'border-amber-400/70 bg-amber-400/20 text-amber-200'
@@ -122,7 +146,13 @@ export function EventsView({ folders, isLoading, onSelectFolder }: EventsViewPro
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-4 pb-24 sm:px-6 sm:pb-16">
+      <div
+        ref={scrollContainerRef}
+        onScroll={(e) => {
+          scrollTopRef.current = e.currentTarget.scrollTop;
+        }}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-4 pb-24 sm:px-6 sm:pb-16"
+      >
         <div className="mx-auto max-w-7xl space-y-6">
           {groupedByYear.length === 0 ? (
           <div className="py-12 text-center text-sm text-zinc-400">
