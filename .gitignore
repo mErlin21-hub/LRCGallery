@@ -23,7 +23,7 @@ backups/
 
 # Apple TV / Xcode
 tvos/LRCGalleryTV/Local.xcconfig
-**/xcuser/data/
+**/xcuserdata/
 **/*.xcuserstate
 **/DerivedData/
 
