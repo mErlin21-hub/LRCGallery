@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,9 +74,13 @@ fun MainTvShell(appState: AppState) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(StudioColors.Bg),
+            .background(if (activeViewer == null) StudioColors.Bg else Color.Transparent),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = if (activeViewer == null) 1f else 0f },
+        ) {
             // Top Navigation Bar
             Row(
                 modifier = Modifier

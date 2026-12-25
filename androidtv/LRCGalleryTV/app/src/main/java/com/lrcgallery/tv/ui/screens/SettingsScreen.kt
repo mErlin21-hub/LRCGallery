@@ -14,7 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,6 +29,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.lrcgallery.tv.state.AppState
+import com.lrcgallery.tv.ui.components.detectPhysicalDisplaySize
 import com.lrcgallery.tv.ui.theme.StudioColors
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -35,6 +38,8 @@ import java.text.NumberFormat
 @Composable
 fun SettingsScreen(appState: AppState) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val (surfaceW, surfaceH) = remember(context) { detectPhysicalDisplaySize(context) }
     val settings = appState.settings
     val numFmt = NumberFormat.getIntegerInstance()
 
@@ -77,6 +82,7 @@ fun SettingsScreen(appState: AppState) {
                 InfoRow("Server Version", appState.serverVersion.ifBlank { "—" })
                 InfoRow("Catalog Size", "${numFmt.format(appState.totalPhotos)} photos")
                 InfoRow("Events", "${appState.folders.size} folders")
+                InfoRow("Viewer Output", "${surfaceW}×${surfaceH} (Native)")
                 appState.currentUser?.let {
                     InfoRow("Signed In As", it.displayName)
                 }

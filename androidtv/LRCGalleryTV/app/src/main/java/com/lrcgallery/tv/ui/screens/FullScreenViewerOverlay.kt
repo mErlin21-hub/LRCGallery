@@ -1,13 +1,12 @@
 package com.lrcgallery.tv.ui.screens
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,37 +41,47 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.drawable.toBitmap
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
-import coil.compose.AsyncImage
 import coil.imageLoader
+import coil.request.CachePolicy
 import coil.request.ImageRequest
+import coil.request.SuccessResult
+import coil.size.Precision
+import coil.size.Scale
+import coil.size.Size
 import com.lrcgallery.tv.model.PhotoDetail
 import com.lrcgallery.tv.model.PhotoFilter
 import com.lrcgallery.tv.model.SlideshowOverlay
 import com.lrcgallery.tv.model.SlideshowTransition
 import com.lrcgallery.tv.model.ViewerSession
 import com.lrcgallery.tv.state.AppState
+import com.lrcgallery.tv.ui.components.Photo4KSurfaceView
+import com.lrcgallery.tv.ui.components.detectPhysicalDisplaySize
 import com.lrcgallery.tv.ui.theme.StudioColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -84,13 +93,21 @@ fun FullScreenViewerOverlay(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = appState.settings
+    val (surfaceW, surfaceH) = remember(context) { detectPhysicalDisplaySize(context) }
 
-    // Keep TV screen awake during full-screen viewing / slideshow
+    var surfaceViewRef by remember { mutableStateOf<Photo4KSurfaceView?>(null) }
+    var currentBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previousBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    // Keep TV screen awake during full-screen viewing / slideshow and release 4K bitmaps on exit
     DisposableEffect(Unit) {
         val window = (context as? Activity)?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            surfaceViewRef?.clearReferences()
+            currentBitmap = null
+            previousBitmap = null
         }
     }
 
@@ -197,13 +214,126 @@ fun FullScreenViewerOverlay(
                 id = currentPhoto.id,
             )
         }.getOrNull()
+    }
 
-        // Preload next 2 full-res photos
+    val imageUrl = appState.mediaUrl(currentPhoto.fullUrl ?: currentPhoto.viewUrl)
+
+    // Decode full-resolution photo and render onto the native 4K SurfaceView
+    LaunchedEffect(currentPhoto.id, transition, surfaceViewRef) {
+        val sv = surfaceViewRef ?: return@LaunchedEffect
         val loader = context.imageLoader
-        for (offset in 1..2) {
-            val nextPhoto = photos.getOrNull((currentIndex + offset) % photos.size) ?: continue
-            val url = appState.mediaUrl(nextPhoto.fullUrl ?: nextPhoto.viewUrl)
-            loader.enqueue(ImageRequest.Builder(context).data(url).build())
+        val cropFill = transition == SlideshowTransition.KEN_BURNS
+
+        val loadedBitmap = withContext(Dispatchers.IO) {
+            val req = ImageRequest.Builder(context)
+                .data(imageUrl)
+                .size(Size(surfaceW, surfaceH))
+                .scale(if (cropFill) Scale.FILL else Scale.FIT)
+                .precision(Precision.INEXACT)
+                .bitmapConfig(Bitmap.Config.ARGB_8888)
+                .allowHardware(false)
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+            val result = loader.execute(req)
+            if (result is SuccessResult) {
+                val drawable = result.drawable
+                if (drawable is BitmapDrawable) drawable.bitmap else drawable.toBitmap()
+            } else {
+                null
+            }
+        }
+
+        if (!isActive || loadedBitmap == null) return@LaunchedEffect
+
+        val prev = currentBitmap
+        previousBitmap = prev
+        currentBitmap = loadedBitmap
+
+        when (transition) {
+            SlideshowTransition.CUT -> {
+                sv.renderFrame(
+                    current = loadedBitmap,
+                    previous = null,
+                    crossfadeAlpha = 1f,
+                    cropFill = false,
+                    zoom = 1f,
+                    panOffsetPx = 0f,
+                )
+                previousBitmap = null
+            }
+            SlideshowTransition.CROSSFADE -> {
+                if (prev != null && !prev.isRecycled) {
+                    val startNs = withFrameNanos { it }
+                    val durationNs = 550_000_000L
+                    while (isActive) {
+                        val elapsed = withFrameNanos { it } - startNs
+                        val t = (elapsed.toFloat() / durationNs.toFloat()).coerceIn(0f, 1f)
+                        sv.renderFrame(
+                            current = loadedBitmap,
+                            previous = prev,
+                            crossfadeAlpha = t,
+                            cropFill = false,
+                            zoom = 1f,
+                            panOffsetPx = 0f,
+                        )
+                        if (t >= 1f) break
+                    }
+                } else {
+                    sv.renderFrame(
+                        current = loadedBitmap,
+                        previous = null,
+                        crossfadeAlpha = 1f,
+                        cropFill = false,
+                        zoom = 1f,
+                        panOffsetPx = 0f,
+                    )
+                }
+                previousBitmap = null
+            }
+            SlideshowTransition.KEN_BURNS -> {
+                val fadeDurationNs = 550_000_000L
+                val totalDurationNs = (intervalSec.coerceAtLeast(3) * 1_000_000_000L)
+                val dir = if (currentIndex % 2 == 0) 1f else -1f
+                val maxPanPx = surfaceW * 0.025f
+                val startNs = withFrameNanos { it }
+                var clearedPrev = prev == null || prev.isRecycled
+                while (isActive) {
+                    val elapsed = withFrameNanos { it } - startNs
+                    val fadeT = if (clearedPrev) 1f else (elapsed.toFloat() / fadeDurationNs.toFloat()).coerceIn(0f, 1f)
+                    val kbT = (elapsed.toFloat() / totalDurationNs.toFloat()).coerceIn(0f, 1f)
+                    val zoom = 1.0f + 0.07f * kbT
+                    val pan = dir * (kbT - 0.5f) * 2f * maxPanPx
+                    sv.renderFrame(
+                        current = loadedBitmap,
+                        previous = if (clearedPrev) null else prev,
+                        crossfadeAlpha = fadeT,
+                        cropFill = true,
+                        zoom = zoom,
+                        panOffsetPx = pan,
+                    )
+                    if (!clearedPrev && fadeT >= 1f) {
+                        previousBitmap = null
+                        clearedPrev = true
+                    }
+                    if (kbT >= 1f) break
+                }
+            }
+        }
+
+        // Prefetch next single photo into disk cache only after transition completes
+        val nextIdx = (currentIndex + 1) % photos.size
+        val nextPhoto = photos.getOrNull(nextIdx)
+        if (nextPhoto != null && nextPhoto.id != currentPhoto.id) {
+            val nextUrl = appState.mediaUrl(nextPhoto.fullUrl ?: nextPhoto.viewUrl)
+            loader.enqueue(
+                ImageRequest.Builder(context)
+                    .data(nextUrl)
+                    .size(Size(surfaceW, surfaceH))
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .build()
+            )
         }
     }
 
@@ -229,22 +359,10 @@ fun FullScreenViewerOverlay(
         }
     }
 
-    // Ken Burns subtle zoom/pan animation per photo
-    val kbProgress = remember { Animatable(0f) }
-    LaunchedEffect(currentPhoto.id, transition, isPlaying) {
-        kbProgress.snapTo(0f)
-        if (transition == SlideshowTransition.KEN_BURNS) {
-            kbProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = intervalSec * 1000, easing = LinearEasing),
-            )
-        }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Transparent)
             .focusRequester(rootFocus)
             .focusable()
             .onPreviewKeyEvent { keyEvent ->
@@ -290,47 +408,14 @@ fun FullScreenViewerOverlay(
                 }
             },
     ) {
-        val imageUrl = appState.mediaUrl(currentPhoto.fullUrl ?: currentPhoto.viewUrl)
-        val imageModifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                if (transition == SlideshowTransition.KEN_BURNS) {
-                    val p = kbProgress.value
-                    val scale = 1.0f + 0.08f * p
-                    scaleX = scale
-                    scaleY = scale
-                    val dir = if (currentIndex % 2 == 0) 1f else -1f
-                    translationX = dir * (p - 0.5f) * 32f
+        AndroidView(
+            factory = { ctx ->
+                Photo4KSurfaceView(ctx, surfaceW, surfaceH).also { sv ->
+                    surfaceViewRef = sv
                 }
-            }
-        val contentScale = if (transition == SlideshowTransition.KEN_BURNS) {
-            ContentScale.Crop
-        } else {
-            ContentScale.Fit
-        }
-
-        if (transition == SlideshowTransition.CUT) {
-            AsyncImage(
-                model = ImageRequest.Builder(context).data(imageUrl).build(),
-                contentDescription = null,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Crossfade(
-                targetState = currentPhoto.id to imageUrl,
-                animationSpec = tween(650),
-                label = "viewerCrossfade",
-                modifier = Modifier.fillMaxSize(),
-            ) { (_, url) ->
-                AsyncImage(
-                    model = ImageRequest.Builder(context).data(url).build(),
-                    contentDescription = null,
-                    contentScale = contentScale,
-                    modifier = imageModifier,
-                )
-            }
-        }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
 
         // Info Overlay (bottom-left)
         if (overlay != SlideshowOverlay.OFF) {

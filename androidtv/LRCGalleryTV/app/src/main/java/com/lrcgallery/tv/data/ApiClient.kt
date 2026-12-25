@@ -65,9 +65,10 @@ class ApiClient {
 
         return ImageLoader.Builder(context)
             .okHttpClient(imageClient)
+            .allowRgb565(false)
             .memoryCache {
                 MemoryCache.Builder(context)
-                    .maxSizePercent(0.25)
+                    .maxSizePercent(0.15)
                     .build()
             }
             .diskCache {
